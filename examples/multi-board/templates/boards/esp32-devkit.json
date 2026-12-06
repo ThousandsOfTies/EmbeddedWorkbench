@@ -1,0 +1,8 @@
+{
+  "backend": "esp32",
+  "platformio_board": "esp32dev",
+  "chip": "esp32",
+  "bootloader_address": "0x1000",
+  "wokwi_part": "wokwi-esp32-devkit-v1",
+  "wokwi_gpio_prefix": "D"
+}

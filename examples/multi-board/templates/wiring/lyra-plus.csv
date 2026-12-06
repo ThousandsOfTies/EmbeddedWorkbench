@@ -1,0 +1,6 @@
+source,source_pin,target,target_pin,signal,description
+button,1.l,board,2,button,gpiochip0 line 2 (header pin 20)
+button,2.r,board,GND,ground
+board,3,r1,2,led,gpiochip0 line 3 (header pin 19)
+r1,1,led,A,led
+led,C,board,GND,ground

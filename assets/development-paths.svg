@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 465" role="img" aria-labelledby="title description" lang="ja">
+  <title id="title">Embedded Workbench の開発経路</title>
+  <desc id="description">編集先とビルド先はそれぞれローカル、リモート、Codespaces から選ぶ。MCU 向けの検証は Renode、Wokwi、Node.js と WASM。実機の候補は ESP32、STM32、RP2040、RP2350、Nordic nRF52840。</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#18283a"/>
+      <stop offset="1" stop-color="#101b29"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1l5 3-5 3" fill="none" stroke="#9caec2" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1120" height="465" rx="22" fill="url(#background)"/>
+
+  <g fill="none" stroke="#b7c7d8" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41 51l-6 6 6 6m12-12 6 6-6 6m-3-15-6 18"/>
+    <path d="M245 50l11-5 11 5v13l-11 5-11-5zm0 0 11 6 11-6m-11 6v12"/>
+    <path d="M496 47h24v16h-24zm8 22h8m-4-6v6m-3-16 7 3-7 3z"/>
+    <path d="M846 48h16v16h-16zm5 5h6v6h-6zm-9 0h4m-4 6h4m16-6h4m-4 6h4m-15-15v4m6-4v4m-6 16v4m6-4v4"/>
+  </g>
+
+  <g font-family="'Segoe UI', 'Yu Gothic UI', 'Hiragino Sans', Meiryo, sans-serif" font-size="22" font-weight="700" fill="#f4f8fc">
+    <text x="71" y="64">コーディング</text>
+    <text x="282" y="64">ビルド</text>
+    <text x="532" y="64">仮想環境で検証</text>
+    <text x="878" y="64">実機で動作確認</text>
+  </g>
+  <path d="M34 84H1086" stroke="#3a4d62"/>
+
+  <g fill="#1b2c3e" stroke="#405368">
+    <rect x="34" y="107" width="166" height="324" rx="12"/>
+    <rect x="244" y="107" width="205" height="324" rx="12"/>
+    <rect x="842" y="107" width="244" height="135" rx="12"/>
+    <rect x="842" y="254" width="244" height="177" rx="12"/>
+  </g>
+
+  <g>
+    <rect x="493" y="107" width="305" height="135" rx="12" fill="#16383c" stroke="#4a988e"/>
+    <rect x="493" y="254" width="305" height="177" rx="12" fill="#302b48" stroke="#8574b7"/>
+  </g>
+
+  <g fill="none" stroke="#9caec2" stroke-width="1.8" stroke-linecap="round">
+    <path d="M216 263l12 12m0-12-12 12"/>
+    <path d="M465 263l12 12m0-12-12 12"/>
+  </g>
+  <g fill="none" stroke="#9caec2" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)">
+    <path d="M803 174h34"/>
+    <path d="M803 342h34"/>
+  </g>
+
+  <g font-family="'Segoe UI', 'Yu Gothic UI', 'Hiragino Sans', Meiryo, sans-serif">
+    <g font-size="18" font-weight="600" fill="#e8f0f8">
+      <text x="51" y="218">Localhost</text>
+      <text x="51" y="276">Remotehost</text>
+      <text x="51" y="318">Codespaces</text>
+      <text x="261" y="218">Localhost</text>
+      <text x="261" y="276">Remotehost</text>
+      <text x="261" y="318">Codespaces</text>
+    </g>
+    <g font-size="20" font-weight="700" fill="#f4f8fc">
+      <text x="860" y="145">SBC / Linux</text>
+      <text x="860" y="307">MCU</text>
+    </g>
+    <g font-size="16" fill="#bfcddd">
+      <text x="51" y="242">Windows など</text>
+      <text x="261" y="242">Docker / WSLC など</text>
+      <text x="860" y="176">Raspberry Pi / Orange Pi</text>
+      <text x="860" y="203">NXP i.MX / Luckfox</text>
+      <text x="860" y="339">ESP32 / STM32</text>
+      <text x="860" y="367">RP2040 / RP2350</text>
+      <text x="860" y="395">Nordic nRF52840</text>
+    </g>
+    <g font-size="21" font-weight="700">
+      <text x="512" y="145" fill="#a6f5e5">SBC 向け</text>
+      <text x="512" y="307" fill="#dfd2ff">MCU向け</text>
+    </g>
+    <g font-size="16" fill="#e1eafa">
+      <text x="512" y="176">VirtualBox / AWS VM / WSL 2</text>
+      <text x="512" y="203">Arm64 の例：Graviton / Arm64 WSL 2</text>
+      <text x="512" y="339">Renode / Wokwi</text>
+      <text x="512" y="367">Node.js + WASM</text>
+    </g>
+  </g>
+</svg>

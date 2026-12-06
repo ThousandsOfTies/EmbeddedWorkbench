@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pio/
+/examples/esp32-button-led/diagram.json
+/examples/esp32-button-led/button.test.yaml
+build/
+dist/

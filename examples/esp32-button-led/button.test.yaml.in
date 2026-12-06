@@ -1,0 +1,16 @@
+name: ESP32 button toggles the LED once per press
+version: 1
+steps:
+  - wait-serial: 'LED OFF'
+  - expect-pin: { part-id: esp, name: @LED_GPIO@, value: 0 }
+  - set-control: { part-id: button, name: pressed, value: 1 }
+  - wait-serial: 'LED ON'
+  - delay: 200ms
+  - expect-pin: { part-id: esp, name: @LED_GPIO@, value: 1 }
+  - set-control: { part-id: button, name: pressed, value: 0 }
+  - delay: 100ms
+  - expect-pin: { part-id: esp, name: @LED_GPIO@, value: 1 }
+  - set-control: { part-id: button, name: pressed, value: 1 }
+  - wait-serial: 'LED OFF'
+  - expect-pin: { part-id: esp, name: @LED_GPIO@, value: 0 }
+  - set-control: { part-id: button, name: pressed, value: 0 }

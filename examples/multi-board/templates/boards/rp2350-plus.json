@@ -1,0 +1,6 @@
+{
+  "backend": "pico-sdk",
+  "pico_board": "waveshare_rp2350_plus",
+  "wokwi_part": "board-pi-pico-2",
+  "wokwi_gpio_prefix": "GP"
+}

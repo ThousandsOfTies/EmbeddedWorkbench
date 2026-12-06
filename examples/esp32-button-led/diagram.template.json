@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "button", "top": 20, "left": -155, "attrs": { "color": "blue", "key": "b" } },
+    { "type": "wokwi-led", "id": "led", "top": 135, "left": -145, "attrs": { "color": "green" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 173, "left": -100, "attrs": { "value": "330" } }
+  ],
+  "dependencies": {}
+}

@@ -1,0 +1,5 @@
+{
+  "backend": "linux",
+  "gpiochip": "/dev/gpiochip0",
+  "cxx": "arm-linux-gnueabihf-g++"
+}

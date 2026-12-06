@@ -1,0 +1,7 @@
+source,source_pin,target,target_pin,signal,description
+button,1.l,esp,27,button,Active-low button with internal pull-up
+button,2.r,esp,GND.1,ground,Button return
+esp,26,r1,2,led,LED output through 330 ohms
+r1,1,led,A,led,LED anode
+led,C,esp,GND.1,ground,LED cathode
+esp,TX0,$serialMonitor,RX,serial,UART log

@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+include("$ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake")
+project(blink LANGUAGES C CXX ASM)
+pico_sdk_init()
+
+add_executable(blink pico.cpp)
+target_include_directories(blink PRIVATE "${APP_INCLUDE}" "${WIRING_INCLUDE}")
+target_link_libraries(blink PRIVATE pico_stdlib)
+pico_enable_stdio_uart(blink 1)
+pico_enable_stdio_usb(blink 0)
+pico_add_extra_outputs(blink)
