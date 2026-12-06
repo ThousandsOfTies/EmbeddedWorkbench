@@ -125,7 +125,8 @@ def build_pico(app, board, profile, wires, args):
 
 def build_linux(app, board, profile):
     run(os.environ.get("CXX", profile["cxx"]), "-std=c++17", "-Os", "-pthread", "-static",
-        "-I", f"{app}/include", "-I", ".evv", f"{board}/linux.cpp", "-o", ".evv/blink")
+        "-I", board, "-I", f"{app}/include", "-I", ".evv",
+        f"{board}/linux.cpp", "platform/blink_product.cpp", "-o", ".evv/blink")
 
 
 def main():

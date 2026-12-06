@@ -10,7 +10,7 @@ LED は起動時に 500 ms ごとに反転します。ボタンを押すたび�
 
 `blink-app` リポジトリの `app` ブランチに、点滅とボタン操作のコードを置きます。各 `product/*` ブランチでは、同じリポジトリの `app` ブランチのコミットを `sources/app/` に、使用する独立したボードリポジトリを `sources/board/` にサブモジュールとして置きます。その Product の `product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
-ESP32 と RP2350-PLUS のアプリ起動と入出力の結合は、Product の `platform/blink_product.cpp` が担当します。ボードは `board_io.h` を通じて GPIO、時刻、ログの操作を提供します。
+３つの Product は同じ `platform/blink_product.cpp` を使い、配線 CSV に従ってアプリとボードをつなぎます。各ボードは `board_io.h` を通じて GPIO、時刻、ログの操作を提供します。
 
 ## ローカルに Product を作る
 

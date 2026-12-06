@@ -1,5 +1,10 @@
 #include <cstdio>
 
+#ifdef __linux__
+#include <cstring>
+#include <system_error>
+#endif
+
 #include "blink.h"
 #include "board_io.h"
 #include "pins.h"
@@ -37,6 +42,26 @@ void tick() {
 #ifdef ARDUINO
 void setup() { start(); }
 void loop() { tick(); }
+#elif defined(__linux__)
+int main(int argc, char** argv) {
+  constexpr char usage[] = "Usage: blink [--gpiochip /dev/gpiochipN]\n";
+  if (argc == 2 && std::strcmp(argv[1], "--help") == 0) {
+    std::fputs(usage, stdout);
+    return 0;
+  }
+  if (argc != 1 && (argc != 3 || std::strcmp(argv[1], "--gpiochip") != 0)) {
+    std::fputs(usage, stderr);
+    return 2;
+  }
+  try {
+    board::set_gpiochip(argc == 3 ? argv[2] : pins::gpiochip);
+    start();
+    for (;;) tick();
+  } catch (const std::system_error& error) {
+    std::fprintf(stderr, "%s\n", error.what());
+    return 1;
+  }
+}
 #else
 int main() {
   start();

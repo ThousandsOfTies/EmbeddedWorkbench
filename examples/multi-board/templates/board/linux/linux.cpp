@@ -1,92 +1,107 @@
+#include "board_io.h"
+
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
-#include <cstring>
+#include <map>
+#include <string>
+#include <system_error>
 #include <thread>
+#include <utility>
 
 #include <fcntl.h>
 #include <linux/gpio.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-#include "blink.h"
-#include "pins.h"
-
 namespace {
-int request_line(int chip, int line, std::uint64_t flags) {
+
+struct Descriptor {
+  explicit Descriptor(int fd) : fd(fd) {}
+  Descriptor(Descriptor&& other) noexcept : fd(std::exchange(other.fd, -1)) {}
+  ~Descriptor() {
+    if (fd >= 0) close(fd);
+  }
+
+  int fd;
+};
+
+using Clock = std::chrono::steady_clock;
+auto started_at = Clock::now();
+std::string gpiochip = "/dev/gpiochip0";
+std::map<int, Descriptor> lines;
+
+int checked(int result, const char* operation) {
+  if (result < 0) throw std::system_error(errno, std::generic_category(), operation);
+  return result;
+}
+
+void request_line(int pin, std::uint64_t flags, bool initial_level) {
+  const Descriptor chip(checked(open(gpiochip.c_str(), O_RDONLY | O_CLOEXEC), gpiochip.c_str()));
   gpio_v2_line_request request{};
-  request.offsets[0] = line;
+  request.offsets[0] = static_cast<std::uint32_t>(pin);
   request.num_lines = 1;
   request.config.flags = flags;
-  std::strcpy(request.consumer, "evv-blink");
-  if (ioctl(chip, GPIO_V2_GET_LINE_IOCTL, &request) < 0) return -1;
-  return request.fd;
+  std::snprintf(request.consumer, sizeof(request.consumer), "evv");
+
+  if (flags == GPIO_V2_LINE_FLAG_OUTPUT) {
+    request.config.num_attrs = 1;
+    auto& output = request.config.attrs[0];
+    output.attr.id = GPIO_V2_LINE_ATTR_ID_OUTPUT_VALUES;
+    output.attr.values = initial_level;
+    output.mask = 1;
+  }
+
+  lines.erase(pin);
+  checked(ioctl(chip.fd, GPIO_V2_GET_LINE_IOCTL, &request), "request GPIO line");
+  lines.try_emplace(pin, Descriptor(request.fd));
 }
 
-void print_interval(const Blink& app) {
-  std::printf("Blink interval: %lu ms\n", static_cast<unsigned long>(app.interval_ms()));
+}
+
+namespace board {
+
+void set_gpiochip(const char* path) {
+  gpiochip = path;
+  lines.clear();
+}
+
+void begin() { started_at = Clock::now(); }
+
+void input_pullup(int pin) {
+  request_line(pin, GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_BIAS_PULL_UP, false);
+}
+
+void output(int pin, bool initial_level) {
+  request_line(pin, GPIO_V2_LINE_FLAG_OUTPUT, initial_level);
+}
+
+bool read(int pin) {
+  gpio_v2_line_values input{};
+  input.mask = 1;
+  checked(ioctl(lines.at(pin).fd, GPIO_V2_LINE_GET_VALUES_IOCTL, &input), "read GPIO line");
+  return input.bits != 0;
+}
+
+void write(int pin, bool level) {
+  gpio_v2_line_values output{};
+  output.mask = 1;
+  output.bits = level;
+  checked(ioctl(lines.at(pin).fd, GPIO_V2_LINE_SET_VALUES_IOCTL, &output), "write GPIO line");
+}
+
+std::uint32_t now_ms() {
+  const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started_at);
+  return static_cast<std::uint32_t>(elapsed.count());
+}
+
+void wait_ms(std::uint32_t duration) {
+  std::this_thread::sleep_for(std::chrono::milliseconds(duration));
+}
+
+void log_line(const char* text) {
+  std::puts(text);
   std::fflush(stdout);
 }
-}
 
-int main(int argc, char** argv) {
-  if (argc == 2 && std::strcmp(argv[1], "--help") == 0) {
-    std::puts("Usage: blink [--gpiochip /dev/gpiochipN]");
-    return 0;
-  }
-  if (argc != 1 && (argc != 3 || std::strcmp(argv[1], "--gpiochip") != 0)) {
-    std::fputs("Usage: blink [--gpiochip /dev/gpiochipN]\n", stderr);
-    return 2;
-  }
-  const char* device = argc == 3 ? argv[2] : pins::gpiochip;
-  int button = -1;
-  int led = -1;
-  if (pins::button >= 0 || pins::led >= 0) {
-    const int chip = open(device, O_RDONLY | O_CLOEXEC);
-    if (chip < 0) {
-      std::perror(device);
-      return 1;
-    }
-    if (pins::button >= 0) {
-      button = request_line(chip, pins::button, GPIO_V2_LINE_FLAG_INPUT |
-                            GPIO_V2_LINE_FLAG_ACTIVE_LOW | GPIO_V2_LINE_FLAG_BIAS_PULL_UP);
-      if (button < 0) {
-        std::perror("request button GPIO");
-        return 1;
-      }
-    }
-    if (pins::led >= 0) {
-      led = request_line(chip, pins::led, GPIO_V2_LINE_FLAG_OUTPUT);
-      if (led < 0) {
-        std::perror("request LED GPIO");
-        return 1;
-      }
-    }
-    close(chip);
-  }
-
-  using namespace std::chrono;
-  const auto start = steady_clock::now();
-  Blink app;
-  print_interval(app);
-  while (true) {
-    gpio_v2_line_values input{};
-    input.mask = 1;
-    if (button >= 0 && ioctl(button, GPIO_V2_LINE_GET_VALUES_IOCTL, &input) < 0) {
-      std::perror("read button GPIO");
-      return 1;
-    }
-    const auto elapsed = duration_cast<milliseconds>(steady_clock::now() - start);
-    const auto previous_interval = app.interval_ms();
-    if (app.update(input.bits != 0, static_cast<std::uint32_t>(elapsed.count())) && led >= 0) {
-      gpio_v2_line_values output{};
-      output.mask = 1;
-      output.bits = app.led_on();
-      if (ioctl(led, GPIO_V2_LINE_SET_VALUES_IOCTL, &output) < 0) {
-        std::perror("write LED GPIO");
-        return 1;
-      }
-    }
-    if (app.interval_ms() != previous_interval) print_interval(app);
-    std::this_thread::sleep_for(milliseconds(1));
-  }
 }
