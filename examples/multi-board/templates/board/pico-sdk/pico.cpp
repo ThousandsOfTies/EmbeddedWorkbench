@@ -1,37 +1,29 @@
+#include "board_io.h"
+
 #include <cstdio>
 
-#include "blink.h"
 #include "pico/stdlib.h"
-#include "pins.h"
 
-namespace {
-void print_interval(const Blink& app) {
-  std::printf("Blink interval: %lu ms\n", static_cast<unsigned long>(app.interval_ms()));
+namespace board {
+
+void begin() { stdio_init_all(); }
+
+void input_pullup(int pin) {
+  gpio_init(pin);
+  gpio_set_dir(pin, GPIO_IN);
+  gpio_pull_up(pin);
 }
+
+void output(int pin, bool initial_level) {
+  gpio_init(pin);
+  gpio_put(pin, initial_level);
+  gpio_set_dir(pin, GPIO_OUT);
 }
 
-int main() {
-  stdio_init_all();
-  if (pins::button >= 0) {
-    gpio_init(pins::button);
-    gpio_set_dir(pins::button, GPIO_IN);
-    gpio_pull_up(pins::button);
-  }
-  if (pins::led >= 0) {
-    gpio_init(pins::led);
-    gpio_put(pins::led, false);
-    gpio_set_dir(pins::led, GPIO_OUT);
-  }
+bool read(int pin) { return gpio_get(pin); }
+void write(int pin, bool level) { gpio_put(pin, level); }
+std::uint32_t now_ms() { return to_ms_since_boot(get_absolute_time()); }
+void wait_ms(std::uint32_t duration) { sleep_ms(duration); }
+void log_line(const char* text) { std::puts(text); }
 
-  Blink app;
-  print_interval(app);
-  while (true) {
-    const bool pressed = pins::button >= 0 && !gpio_get(pins::button);
-    const auto previous_interval = app.interval_ms();
-    if (app.update(pressed, to_ms_since_boot(get_absolute_time())) && pins::led >= 0) {
-      gpio_put(pins::led, app.led_on());
-    }
-    if (app.interval_ms() != previous_interval) print_interval(app);
-    sleep_ms(1);
-  }
 }

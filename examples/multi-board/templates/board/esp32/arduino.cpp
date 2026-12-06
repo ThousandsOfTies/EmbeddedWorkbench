@@ -1,34 +1,24 @@
+#include "board_io.h"
+
 #include <Arduino.h>
 
-#include "blink.h"
-#include "pins.h"
+namespace board {
 
-namespace {
-Blink app;
+void begin() { Serial.begin(115200); }
+void input_pullup(int pin) { pinMode(pin, INPUT_PULLUP); }
 
-void print_interval() {
-  Serial.printf("Blink interval: %lu ms\n", static_cast<unsigned long>(app.interval_ms()));
-}
-}
-
-void setup() {
-  Serial.begin(115200);
-  if (pins::button >= 0) pinMode(pins::button, INPUT_PULLUP);
-  if (pins::led >= 0) {
-    pinMode(pins::led, OUTPUT);
-    digitalWrite(pins::led, LOW);
-  }
-  print_interval();
+void output(int pin, bool initial_level) {
+  pinMode(pin, OUTPUT);
+  write(pin, initial_level);
 }
 
-void loop() {
-  const bool pressed = pins::button >= 0 && digitalRead(pins::button) == LOW;
-  const auto previous_interval = app.interval_ms();
-  if (app.update(pressed, millis()) && pins::led >= 0) {
-    digitalWrite(pins::led, app.led_on() ? HIGH : LOW);
-  }
-  if (app.interval_ms() != previous_interval) {
-    print_interval();
-  }
-  delay(1);
+bool read(int pin) { return digitalRead(pin) == HIGH; }
+void write(int pin, bool level) { digitalWrite(pin, level ? HIGH : LOW); }
+std::uint32_t now_ms() { return ::millis(); }
+void wait_ms(std::uint32_t duration) { ::delay(duration); }
+void log_line(const char* text) {
+  Serial.print(text);
+  Serial.write('\n');
+}
+
 }
