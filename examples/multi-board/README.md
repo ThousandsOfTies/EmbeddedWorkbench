@@ -4,9 +4,9 @@ LED は起動時に 500 ms ごとに反転します。ボタンを押すたび�
 
 | 生成される Product リポジトリ | ボード | ボード側の I/O | ボタン | LED |
 | --- | --- | --- | --- | --- |
-| `blink-esp32-devkit` | ESP32 DevKit | Arduino | GPIO 27 | GPIO 26 |
-| `blink-rp2350-plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
-| `blink-lyra-plus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
+| `EvvBlink-ESP32DevKit` | ESP32 DevKit | Arduino | GPIO 27 | GPIO 26 |
+| `EvvBlink-RP2350Plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
+| `EvvBlink-LyraPlus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
 
 各 Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは、共通の `blink-app` リポジトリの `app` ブランチに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
@@ -18,11 +18,11 @@ Git と Python 3.11 以降を用意し、Embedded Workbench のルートで実�
 
 ```powershell
 python examples/multi-board/create_demo.py build/multi-board-rp2350
-git -C build/multi-board-rp2350/blink-esp32-devkit branch --show-current
-git -C build/multi-board-rp2350/blink-esp32-devkit submodule status
+git -C build/multi-board-rp2350/EvvBlink-ESP32DevKit branch --show-current
+git -C build/multi-board-rp2350/EvvBlink-ESP32DevKit submodule status
 ```
 
-出力先に、共通 App、３つの Board、３つの Product が別々のリポジトリとして並びます。上の確認コマンドは Product の現在のブランチと、参照する App・Board のコミットを表示します。ESP32-C3 版も作る場合は、生成時に `--include-esp32-c3` を指定します。
+出力先に、共通 App、３つの Board、３つの Product が別々のリポジトリとして並びます。上の確認コマンドは Product の現在のブランチと、参照する App・Board のコミットを表示します。`EvvBlink-ESP32C3DevKitM` も作る場合は、生成時に `--include-esp32-c3` を指定します。
 
 ## ビルドする
 
@@ -30,7 +30,7 @@ git -C build/multi-board-rp2350/blink-esp32-devkit submodule status
 
 ```powershell
 python -m pip install . platformio esptool==4.11.0
-python build/multi-board-rp2350/blink-esp32-devkit/build.py
+python build/multi-board-rp2350/EvvBlink-ESP32DevKit/build.py
 ```
 
 ### RP2350-PLUS と Luckfox Lyra Plus
@@ -44,8 +44,8 @@ python3 -m venv build/venv-linux
 build/venv-linux/bin/python -m pip install .
 git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git build/pico-sdk
 export PICO_SDK_PATH="$(realpath build/pico-sdk)"
-build/venv-linux/bin/python build/multi-board-rp2350/blink-rp2350-plus/build.py --flash-mb 4
-build/venv-linux/bin/python build/multi-board-rp2350/blink-lyra-plus/build.py
+build/venv-linux/bin/python build/multi-board-rp2350/EvvBlink-RP2350Plus/build.py --flash-mb 4
+build/venv-linux/bin/python build/multi-board-rp2350/EvvBlink-LyraPlus/build.py
 ```
 
 RP2350-PLUS は手元の製品に合わせて `--flash-mb 4` または `--flash-mb 16` を指定します。UF2 は RP2350-PLUS Product の `.evv/pico-4mb/blink.uf2` または `.evv/pico-16mb/blink.uf2` に、Lyra Plus の Linux 実行ファイルは Lyra Plus Product の `.evv/blink` に生成されます。[Waveshare の RP2350-PLUS 資料](https://www.waveshare.com/wiki/RP2350-Plus)

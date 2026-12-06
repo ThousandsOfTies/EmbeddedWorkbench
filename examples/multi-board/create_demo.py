@@ -8,6 +8,12 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 TEMPLATES = HERE / "templates"
+PRODUCT_REPOSITORIES = {
+    "esp32-c3-devkitm": "EvvBlink-ESP32C3DevKitM",
+    "esp32-devkit": "EvvBlink-ESP32DevKit",
+    "lyra-plus": "EvvBlink-LyraPlus",
+    "rp2350-plus": "EvvBlink-RP2350Plus",
+}
 
 
 def git(repo, *args):
@@ -34,10 +40,10 @@ def create_demo(destination, include_esp32_c3=False):
     init(app, "app")
     commit(app, "Add the portable blink application")
 
-    for profile in sorted((TEMPLATES / "boards").glob("*.json")):
-        name = profile.stem
+    for name, product_name in PRODUCT_REPOSITORIES.items():
         if name == "esp32-c3-devkitm" and not include_esp32_c3:
             continue
+        profile = TEMPLATES / "boards" / f"{name}.json"
         backend = json.loads(profile.read_text(encoding="utf-8"))["backend"]
         board = destination / f"board-{name}"
         shutil.copytree(TEMPLATES / "board" / backend, board)
@@ -45,7 +51,7 @@ def create_demo(destination, include_esp32_c3=False):
         init(board)
         commit(board, f"Add the {name} board adapter")
 
-        product = destination / f"blink-{name}"
+        product = destination / product_name
         shutil.copytree(TEMPLATES / "product", product)
         init(product)
         (product / "hardware").mkdir()
@@ -59,7 +65,7 @@ def create_demo(destination, include_esp32_c3=False):
                 "-q", "-b", source_branch, f"../{repo.name}", path)
         manifest = {
             "schema_version": 1,
-            "id": product.name,
+            "id": f"blink-{name}",
             "components": {"application": "sources/app", "board": "sources/board"},
             "hardware": {"connections": "hardware/connections.csv"},
         }
