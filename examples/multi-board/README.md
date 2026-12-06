@@ -57,4 +57,4 @@ RP2350-PLUS は手元の製品に合わせて `--flash-mb 4` または `--flash-
 
 - ESP32 は適切な COM ポートを指定して `build.py --upload-port COM5` で書き込みます。
 - RP2350-PLUS は BOOTSEL で起動し、マウントされたドライブに UF2 をコピーします。ログは GP0 の UART 出力で確認できます。[Waveshare の書き込み手順](https://www.waveshare.com/wiki/RP2350-Plus)
-- Lyra Plus は `.evv/blink` を実機に転送し、GPIO にアクセスできるユーザーで実行します。GPIO キャラクターデバイス API v2 を使います。カーネルの `gpio-sim` で同じライン番号を用意した場合は、`./blink --gpiochip /dev/gpiochipN` で仮想チップを選べます。仮想環境で実行するには Linux バイナリと環境の CPU・ABI を合わせます。[Luckfox Lyra Plus の GPIO 資料](https://wiki.luckfox.com/Luckfox-Lyra/Luckfox-Lyra-Plus/GPIO/)
+- Lyra Plus は `.evv/blink` を実機に転送し、GPIO にアクセスできるユーザーで実行します。ビルド時にボードプロファイルで指定した GPIO チップを使います。[Luckfox Lyra Plus の GPIO 資料](https://wiki.luckfox.com/Luckfox-Lyra/Luckfox-Lyra-Plus/GPIO/)
