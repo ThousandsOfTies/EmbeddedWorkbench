@@ -8,7 +8,7 @@ LED は起動時に 500 ms ごとに反転します。ボタンを押すたび�
 | `EvvBlink-RP2350Plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
 | `EvvBlink-LyraPlus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
 
-各 Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは、共通の `blink-app` リポジトリの `app` ブランチに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
+App・Board・Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは共通の `blink-app` リポジトリに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
 ３つの Product は同じ `platform/blink_product.cpp` を使い、配線 CSV に従ってアプリとボードをつなぎます。各ボードは `board_io.h` を通じて GPIO、時刻、ログの操作を提供します。
 

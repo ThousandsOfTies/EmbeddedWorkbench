@@ -27,8 +27,8 @@ def commit(repo, message):
         "-c", "commit.gpgsign=false", "commit", "-qm", message)
 
 
-def init(repo, branch="main"):
-    git(repo, "init", "-q", "-b", branch)
+def init(repo):
+    git(repo, "init", "-q", "-b", "main")
 
 
 def create_demo(destination, include_esp32_c3=False):
@@ -37,7 +37,7 @@ def create_demo(destination, include_esp32_c3=False):
     shutil.copytree(TEMPLATES / "app", app)
     shutil.copyfile(HERE.parent / "esp32-button-led/src/button_led.h",
                     app / "include/button_led.h")
-    init(app, "app")
+    init(app)
     commit(app, "Add the portable blink application")
 
     for name, product_name in PRODUCT_REPOSITORIES.items():
@@ -57,12 +57,12 @@ def create_demo(destination, include_esp32_c3=False):
         (product / "hardware").mkdir()
         shutil.copyfile(TEMPLATES / "wiring" / f"{name}.csv",
                         product / "hardware/connections.csv")
-        for repo, source_branch, path in (
-            (app, "app", "sources/app"),
-            (board, "main", "sources/board"),
+        for repo, path in (
+            (app, "sources/app"),
+            (board, "sources/board"),
         ):
             git(product, "-c", "protocol.file.allow=always", "submodule", "add",
-                "-q", "-b", source_branch, f"../{repo.name}", path)
+                "-q", "-b", "main", f"../{repo.name}", path)
         manifest = {
             "schema_version": 1,
             "id": f"blink-{name}",
