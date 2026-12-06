@@ -1,4 +1,4 @@
-"""Create a blink app repository with Product branches and their board repos."""
+"""Create a shared Blink app repository and independent Product and board repos."""
 
 import argparse
 import json
@@ -45,11 +45,9 @@ def create_demo(destination, include_esp32_c3=False):
         init(board)
         commit(board, f"Add the {name} board adapter")
 
-        branch = f"product/{name}"
         product = destination / f"blink-{name}"
-        git(destination, "clone", "-q", "--branch", "app", str(app), str(product))
-        git(product, "switch", "--quiet", "--orphan", branch)
-        shutil.copytree(TEMPLATES / "product", product, dirs_exist_ok=True)
+        shutil.copytree(TEMPLATES / "product", product)
+        init(product)
         (product / "hardware").mkdir()
         shutil.copyfile(TEMPLATES / "wiring" / f"{name}.csv",
                         product / "hardware/connections.csv")
@@ -69,8 +67,7 @@ def create_demo(destination, include_esp32_c3=False):
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
         commit(product, f"Compose the blink application with {name}")
-        git(app, "fetch", "--quiet", "--no-tags", str(product), f"HEAD:refs/heads/{branch}")
-        print(f"{branch}: {product}", flush=True)
+        print(f"{product.name} (main): {product}", flush=True)
 
 
 if __name__ == "__main__":

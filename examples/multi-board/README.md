@@ -2,13 +2,13 @@
 
 LED は起動時に 500 ms ごとに反転します。ボタンを押すたびに 125 ms と 500 ms を切り替え、変更をシリアルに表示します。長押しは１回の操作として扱います。
 
-| `blink-app` の Product ブランチ | ボード | ボード側の I/O | ボタン | LED |
+| 生成される Product リポジトリ | ボード | ボード側の I/O | ボタン | LED |
 | --- | --- | --- | --- | --- |
-| `product/esp32-devkit` | ESP32 DevKit | Arduino | GPIO 27 | GPIO 26 |
-| `product/rp2350-plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
-| `product/lyra-plus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
+| `blink-esp32-devkit` | ESP32 DevKit | Arduino | GPIO 27 | GPIO 26 |
+| `blink-rp2350-plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
+| `blink-lyra-plus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
 
-`blink-app` リポジトリの `app` ブランチに、点滅とボタン操作のコードを置きます。各 `product/*` ブランチでは、同じリポジトリの `app` ブランチのコミットを `sources/app/` に、使用する独立したボードリポジトリを `sources/board/` にサブモジュールとして置きます。その Product の `product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
+各 Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは、共通の `blink-app` リポジトリの `app` ブランチに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
 ３つの Product は同じ `platform/blink_product.cpp` を使い、配線 CSV に従ってアプリとボードをつなぎます。各ボードは `board_io.h` を通じて GPIO、時刻、ログの操作を提供します。
 
@@ -18,10 +18,11 @@ Git と Python 3.11 以降を用意し、Embedded Workbench のルートで実�
 
 ```powershell
 python examples/multi-board/create_demo.py build/multi-board-rp2350
-git -C build/multi-board-rp2350/blink-app branch
+git -C build/multi-board-rp2350/blink-esp32-devkit branch --show-current
+git -C build/multi-board-rp2350/blink-esp32-devkit submodule status
 ```
 
-`blink-app` と３つの独立したボードリポジトリを作り、３つの Product ブランチをそれぞれローカルクローンに展開します。各 Product の `git submodule status` で共通アプリのコミットを確認できます。従来の ESP32-C3 版も作る場合は、生成時に `--include-esp32-c3` を指定します。
+出力先に、共通 App、３つの Board、３つの Product が別々のリポジトリとして並びます。上の確認コマンドは Product の現在のブランチと、参照する App・Board のコミットを表示します。ESP32-C3 版も作る場合は、生成時に `--include-esp32-c3` を指定します。
 
 ## ビルドする
 
