@@ -35,8 +35,6 @@ def create_demo(destination, include_esp32_c3=False):
     destination.mkdir(parents=True, exist_ok=False)
     app = destination / "evv-app-blink"
     shutil.copytree(TEMPLATES / "app", app)
-    shutil.copyfile(HERE.parent / "esp32-button-led/src/button_led.h",
-                    app / "include/button_led.h")
     init(app)
     commit(app, "Add the portable blink application")
 
@@ -53,6 +51,9 @@ def create_demo(destination, include_esp32_c3=False):
 
         product = destination / product_name
         shutil.copytree(TEMPLATES / "product", product)
+        (product / "src").mkdir()
+        shutil.copyfile(TEMPLATES / "entrypoints" / f"{backend}.cpp",
+                        product / "src/main.cpp")
         init(product)
         (product / "hardware").mkdir()
         shutil.copyfile(TEMPLATES / "wiring" / f"{name}.csv",

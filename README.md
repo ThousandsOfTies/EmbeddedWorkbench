@@ -15,6 +15,8 @@ Embedded Workbench では、アプリとボードを組み合わせて Product �
 
 各 Product の `main` では、共通アプリ `evv-app-blink` の同じコミットを `sources/app/` に、使用するボードリポジトリを `sources/board/` に取り込みます。`product.json` がこの組み合わせを指定し、`hardware/connections.csv` がボタンと LED の配線を定義します。 [共通 App](https://github.com/ThousandsOfTies/evv-app-blink)
 
+App は標準 C++ で点滅の動作と点滅間隔のログを定義します。各 Product の `src/main.cpp` が、配線 CSV から生成されたピン設定を使って、実行環境ごとに App と Board の I/O をつなぎます。
+
 | ボード | Product と実行手順 |
 | --- | --- |
 | ESP32 DevKit | [EvvBlink-ESP32DevKit](https://github.com/ThousandsOfTies/EvvBlink-ESP32DevKit) |

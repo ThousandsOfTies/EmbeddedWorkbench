@@ -10,7 +10,7 @@ LED は起動時に 500 ms ごとに反転します。ボタンを押すたび�
 
 App・Board・Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは共通の `evv-app-blink` リポジトリに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
-共通の起動コード `platform/blink_product.cpp` も `evv-app-blink` に置きます。各 Product は配線 CSV からピン設定を渡し、各 Board は `board_io.h` を通じて GPIO、時刻、ログの操作を提供します。
+共通 App は `include/blink.h` と `include/button_led.h` の標準 C++ ヘッダーで、点滅とログ文言を定義します。生成される各 Product の `src/main.cpp` は Arduino・Pico SDK・Linux のいずれかの起動処理と、Active-Low のボタン入力を担当します。`build.py` は配線 CSV から `.evv/pins.h` を生成し、Board の `board_io.h` と App のヘッダーを使って `src/main.cpp` をビルドします。
 
 ## ローカルに Product を作る
 
