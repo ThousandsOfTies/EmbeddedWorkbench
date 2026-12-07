@@ -13,7 +13,7 @@ Embedded Workbench は、そのための組み込み開発の作業台です。�
 
 Embedded Workbench では、アプリとボードを組み合わせて Product をつくります。この例では、LED を点滅させ、ボタンで点滅の速さを切り替える同じアプリを３つのボードで使います。
 
-各 Product の `main` では、共通アプリの同じコミットを `sources/app/` に、使用するボードリポジトリを `sources/board/` に取り込みます。`product.json` がこの組み合わせを指定し、`hardware/connections.csv` がボタンと LED の配線を定義します。
+各 Product の `main` では、共通アプリ `evv-app-blink` の同じコミットを `sources/app/` に、使用するボードリポジトリを `sources/board/` に取り込みます。`product.json` がこの組み合わせを指定し、`hardware/connections.csv` がボタンと LED の配線を定義します。 [共通 App](https://github.com/ThousandsOfTies/evv-app-blink)
 
 | ボード | Product と実行手順 |
 | --- | --- |

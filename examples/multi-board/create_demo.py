@@ -33,7 +33,7 @@ def init(repo):
 
 def create_demo(destination, include_esp32_c3=False):
     destination.mkdir(parents=True, exist_ok=False)
-    app = destination / "blink-app"
+    app = destination / "evv-app-blink"
     shutil.copytree(TEMPLATES / "app", app)
     shutil.copyfile(HERE.parent / "esp32-button-led/src/button_led.h",
                     app / "include/button_led.h")
