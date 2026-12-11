@@ -3,6 +3,8 @@
 **コードを書いてビルドし、仮想の部品をつないで試し、実機に載せて確かめる。**\
 Embedded Workbench は、そのための組み込み開発の作業台です。各段階で使う周辺機器や検証ツールは、別の製品や開発環境でも一つずつ使える形を目指します。
 
+初めて読む方は[コンセプト](docs/concept.md)へ。GAR から開発を引き継ぐ方は[Snapdragon 機での再開手順と資産一覧](docs/README.md)へ。
+
 ## 何をする作業台か
 
 ![編集先とビルド先はそれぞれ Localhost、Remotehost、Codespaces から選ぶ。SBC 向けは VirtualBox、AWS VM、WSL 2。MCU 向けは Renode、Wokwi、Node.js + WASM。MCU の実機候補は ESP32、STM32、RP2040、RP2350、Nordic nRF52840。](assets/development-paths.svg)
