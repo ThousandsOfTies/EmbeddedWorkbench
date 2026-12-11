@@ -3,7 +3,7 @@
 **コードを書いてビルドし、仮想の部品をつないで試し、実機に載せて確かめる。**\
 Embedded Workbench は、そのための組み込み開発の作業台です。各段階で使う周辺機器や検証ツールは、別の製品や開発環境でも一つずつ使える形を目指します。
 
-初めて読む方は[コンセプト](docs/concept.md)へ。GAR から開発を引き継ぐ方は[Snapdragon 機での再開手順と資産一覧](docs/README.md)へ。
+初めて読む方は[コンセプト](docs/concept.md)へ。GAR から開発を引き継ぐ方は[移行設計・WSL での検証結果・TODO](docs/gar-product-migration.md)と[Snapdragon 機での再開手順](docs/README.md)へ。
 
 ## 何をする作業台か
 
@@ -26,6 +26,8 @@ App は標準 C++ で点滅の動作と点滅間隔のログを定義します�
 | Luckfox Lyra Plus | [EvvBlink-LyraPlus](https://github.com/ThousandsOfTies/EvvBlink-LyraPlus) |
 
 Product のルートでは、`evv product validate` で配線やコンポーネントを確認し、`evv product build` で対象ボード向けの成果物を作れます。GAR から移行した Product は、固定されたアプリ・ボード・ツールと既存のビルド処理を使います。仮想環境用のビルドを定義している場合は `evv product build --for simulation` を使います。`evv test` はローカルのテストコマンドを実行します。
+
+ローカルシミュレーターを持つ Product は、Linux / WSL で `evv product sim start`、`status`、`test`、`stop` を使えます。前面で起動する場合は `evv product sim run` を使います。製品ごとの準備と試験範囲は [GAR から Evv Product への移行](docs/gar-product-migration.md) にまとめています。
 
 ### AI にセットアップを頼む
 

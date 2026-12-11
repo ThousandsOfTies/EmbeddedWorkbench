@@ -2,13 +2,15 @@
 
 Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリングプロジェクトです。最初に引き継ぐのは、**実機の代わりに WebPanel の部品を触り、組み込み Linux アプリが返した結果をその場で見られること**です。たとえば仮想ボタンを押すと、アプリが GPIO 入力を読み、出力を変え、パネルの LED の点滅速度が変わります。ボタンの押し方とアプリからの応答の両方を確かめられます。[コンセプトと対象範囲](concept.md)
 
+製品ごとの設計、現在の試験結果と残作業は [GAR から Evv Product への移行](gar-product-migration.md) を参照してください。
+
 ## どこまで動いているか
 
 | 状態 | 内容 |
 | --- | --- |
 | GAR で実測済み | 2026-12-05 に Snapdragon の Arm64 WSL 2 で、ブラウザ → Bridge → `gpio-sim` → AArch64 の C アプリ → GPIO 出力 → ブラウザ、の往復を確認。対象は GAR の `gpio_led_button`。 |
-| Embedded Workbench にあるもの | `evv product validate` と `evv product build`、共通 Blink App、配線 CSV を使う Product の例。`evv test -- <command>` は指定したローカルコマンドを実行する。 |
-| 次に通す経路 | Pi 5 向け Blink Product を構成し、`evv` から WebPanel を起動・終了できるようにする。Arm64 WSL 2 と Pi 5 で同じ Blink 実行ファイルを動かすところまでが次の実証。 |
+| Embedded Workbench にあるもの | `evv product validate`、`build`、`sim run/start/status/test/stop`。共通 Blink App と配線 CSV は Product が選ぶ。 |
+| WSL で実測済み | Pi 5 向けの ARM64 Blink 実行ファイルを使い、WebPanel の仮想ボタンで LED の点滅間隔を切り替えた。実機の照合が残る。 |
 
 ## どの資産をどう使うか
 
@@ -38,7 +40,7 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 
    パネルの GPIO 17 を操作し、アプリのログと GPIO 18 の LED の両方が応答すれば、移行前の基準を再現できた。入力が届かないときは、実測時にも問題になったカーネルの `CONFIG_GPIO_SIM` と、`/dev/gpiochip0` がキャラクターデバイスかを先に確認する。
 
-3. **Pi 5 用 Blink を同じ経路に載せる。** 共通 App と Pi 5 の Board を参照する Product に配線を定義する。Linux のビルド・起動処理は Lyra 版を手掛かりに、Pi 5 のプロファイルに合わせる。WebPanel のボタンから仮想入力線へ、アプリの出力線から LED 部品へ接続し、`evv` からこの環境を起動・終了する入口を実装する。
+3. **Pi 5 用 Blink を試す。** `EvvBlink-RPI5` で `evv product validate`、`evv product build`、`evv product build --for simulation` を実行する。仮想 GPIO を用意できる専用 WSL ゲストで `evv product sim start` を実行し、WebPanel を開く。確認には `evv product sim test`、終了には `evv product sim stop` を使う。
 
 ## 最初の移行の完了条件
 
@@ -46,4 +48,4 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 - **同じ試験を繰り返せる。** 手で押したのと同じ入力線へ試験からも押下・解放を送り、アプリの出力を観測する。終了・再起動後にも同じ初期状態から試せる。
 - **実機へ渡した成果物を追える。** Arm64 WSL 2 と Pi 5 で実行した Blink の SHA-256 を記録し、実機のボタンと LED でも反転間隔の切り替えを確認する。
 
-次は StreamTx のノブと液晶を通し、二つの Product で共通になった処理を作業台へ移す。カメラ入力に必要な `v4l2loopback` は過去の WSL 検証時には見つからなかったため、映像を扱う段階で環境を確認する。NXP の FRDM-IMX91S は、Pi 5 固有の前提が実装に残っていないかを調べるために使う。MCU を扱う場合は、配線を既存シミュレータに渡す [ESP32 と Wokwi の例](../examples/esp32-button-led/README.md)を参照できる。
+StreamTx のノブと液晶は GStreamer のテストパターンで確認した。ブラウザーからのカメラ入力には `v4l2loopback` が使える環境が必要。NXP の FRDM-IMX91S では、実機用 App を仮想 I²C に接続して PWM と停止まで確認した。MCU を扱う場合は、配線を既存シミュレータに渡す [ESP32 と Wokwi の例](../examples/esp32-button-led/README.md)を参照できる。
