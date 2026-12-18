@@ -9,9 +9,23 @@ EvvBlink の ESP32 DevKit・RP2350-PLUS・Lyra Plus 版は、同じコミット�
 | App | 製品動作、状態、制御、テレメトリー。複数の Product がコミットを固定して参照する。 |
 | Board | CPU・ABI・OS・SDK、端子と Linux デバイスの対応、起動要件。Product は `product.json` でプロファイルを選ぶ。 |
 | Product | App と Board の組み合わせ、部品と配線、ビルド・起動フック、WebPanel と仮想 I/O の接続、製品固有の確認手順。 |
-| 共有ツール | `evv` のコマンドとローカル起動・停止、`gpio-sim` の準備、既存の Web Bridge、CUSE デバイスモデル、WebPanel 部品。Bridge とデバイスモデルは Product が固定した `gar-tools` から使う。 |
+| 共有ツール | `evv` のコマンドとローカル起動・停止、`gpio-sim` の準備、既存の Web Bridge、CUSE デバイスモデル、WebPanel 部品。Bridge とデバイスモデルは Product が固定した `evv-tools` から使う。 |
 
-製品の配線は `hardware/` に集約します。仮想環境でデバイス番号が変わる製品は、物理配線と差分 CSV からシミュレーション用の設定を生成します。WebPanel は部品の操作を仮想デバイスへ渡し、アプリがデバイスに書き込んだ結果を表示します。既存製品は配布先、デバイス識別子、通信プロトコルとの互換性を保つため、内部の `gar-*` 識別子と固定コミットを引き継いでいます。
+製品の配線は `hardware/` に集約します。仮想環境でデバイス番号が変わる製品は、物理配線と差分 CSV からシミュレーション用の設定を生成します。WebPanel は部品の操作を仮想デバイスへ渡し、アプリがデバイスに書き込んだ結果を表示します。配布先、デバイス識別子、通信プロトコルとの互換性が必要な箇所では、内部の `gar-*` 識別子を維持します。
+
+### Product のディレクトリと更新手順
+
+`repos/` には別の Git リポジトリをサブモジュールとして配置します。Product 固有のソースは従来の `src/`、`firmware/`、`scripts/` などに置きます。リポジトリ名が変わっても、製品から参照するパスは役割ごとに共通です。
+
+| Product 内の場所 | リポジトリ | `product.json` の項目 |
+| --- | --- | --- |
+| `repos/app/` | `evv-app-*` | `components.application` |
+| `repos/board/` | `evv-board-*` | `components.board` |
+| `repos/tools/` | `evv-tools` | `components.tools` |
+
+共有部品の変更は先に各リポジトリの `main` に統合します。そのコミットで利用製品を検証し、Product の `main` に固定します。通常のビルドでは固定した版を使い、最新のブランチを自動取得しません。
+
+新規取得には `git clone --recurse-submodules` を使います。旧配置から更新する際は、各サブモジュールに手元だけの変更がないことを確認し、別のディレクトリへの新規取得で比較できます。更新済みの作業ツリーでは `git submodule sync --recursive`、`git submodule update --init --recursive`、`evv product validate` の順に確認します。
 
 新規 Product は `product.json` の `components` と `board_profile` を先に決めます。`evv.target_build` と `evv.simulation_build` は、それぞれのビルドを Product 内のスクリプトに接続します。`evv.simulator` には前面起動用の `run`、ループバックの `health_url`、実際の入出力を確かめる `test` を指定します。ビルド・試験フックにはスクリプトの相対パスか、先頭をスクリプトとして引数を並べた配列を指定できます。
 

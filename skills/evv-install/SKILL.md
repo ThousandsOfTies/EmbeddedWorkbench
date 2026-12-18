@@ -12,9 +12,10 @@ preferred structure:
 my-product/
   product.json
   hardware/connections.csv
-  sources/<application>/
-  sources/<board>/
-  sources/gar-tools/
+  src/
+  repos/app/
+  repos/board/
+  repos/tools/
 ```
 
 Record the actual application, board, and shared tool paths in the
@@ -25,10 +26,10 @@ Use Git submodules if the user wants to pin revisions of separately managed
 repositories. Follow the user's preferred structure or the conventions of an
 existing Product.
 
-For several Products built from one application repository, suggest a separate
-Product branch for each board. On each Product branch, pin the application
-branch under `sources/app/` and the board repository under `sources/board/`.
-Keep the manifest and wiring on the Product branch.
+Keep Product-owned source in `src/` or the Product's existing source directory.
+For several Products built from one application, use a Product repository per
+board. Integrate shared changes into each component's main branch first, then
+validate and pin those commits in each Product's main branch.
 
 ## Set up evv
 

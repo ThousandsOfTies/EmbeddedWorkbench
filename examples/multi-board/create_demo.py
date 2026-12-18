@@ -59,15 +59,15 @@ def create_demo(destination, include_esp32_c3=False):
         shutil.copyfile(TEMPLATES / "wiring" / f"{name}.csv",
                         product / "hardware/connections.csv")
         for repo, path in (
-            (app, "sources/app"),
-            (board, "sources/board"),
+            (app, "repos/app"),
+            (board, "repos/board"),
         ):
             git(product, "-c", "protocol.file.allow=always", "submodule", "add",
                 "-q", "-b", "main", f"../{repo.name}", path)
         manifest = {
             "schema_version": 1,
             "id": f"blink-{name}",
-            "components": {"application": "sources/app", "board": "sources/board"},
+            "components": {"application": "repos/app", "board": "repos/board"},
             "hardware": {"connections": "hardware/connections.csv"},
         }
         (product / "product.json").write_text(

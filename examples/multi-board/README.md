@@ -8,7 +8,7 @@ LED は起動時に 500 ms ごとに反転します。ボタンを押すたび�
 | `EvvBlink-RP2350Plus` | Waveshare RP2350-PLUS | Pico SDK（Cortex-M33） | GP14 | GP15 |
 | `EvvBlink-LyraPlus` | Luckfox Lyra Plus | Linux GPIO | `gpiochip0` の line 2（ヘッダー 20） | line 3（ヘッダー 19） |
 
-App・Board・Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは共通の `evv-app-blink` リポジトリに置きます。各 Product はその同じコミットを `sources/app/` に、使うボードリポジトリを `sources/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
+App・Board・Product は独立したリポジトリで、既定ブランチはそれぞれ `main` です。点滅とボタン操作のコードは共通の `evv-app-blink` リポジトリに置きます。各 Product はその同じコミットを `repos/app/` に、使うボードリポジトリを `repos/board/` にサブモジュールとして取り込みます。`product.json` で両方を選び、`hardware/connections.csv` でアプリの入出力をボードの GPIO につなぎます。
 
 共通 App は `include/blink.h` と `include/button_led.h` の標準 C++ ヘッダーで、点滅とログ文言を定義します。生成される各 Product の `src/main.cpp` は Arduino・Pico SDK・Linux のいずれかの起動処理と、Active-Low のボタン入力を担当します。`build.py` は配線 CSV から `.evv/pins.h` を生成し、Board の `board_io.h` と App のヘッダーを使って `src/main.cpp` をビルドします。
 
