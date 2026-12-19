@@ -3,7 +3,15 @@
 **コードを書いてビルドし、仮想の部品をつないで試し、実機に載せて確かめる。**\
 Embedded Workbench は、そのための組み込み開発の作業台です。各段階で使う周辺機器や検証ツールは、別の製品や開発環境でも一つずつ使える形を目指します。
 
-初めて読む方は[コンセプト](docs/concept.md)へ。GAR から開発を引き継ぐ方は[移行設計・WSL での検証結果・TODO](docs/gar-product-migration.md)と[Snapdragon 機での再開手順](docs/README.md)へ。
+## ドキュメントを読む順番
+
+1. この README で、Evv の概要と EvvBlink の実装例を読む。
+2. [設計思想](docs/concept.md)で、2nd BSP と App・Board・Tools・Product の分担を知る。
+3. [開発環境の再開手順](docs/README.md)で、WSL の準備と現時点で動く範囲を確認する。
+4. [移行記録](docs/gar-product-migration.md)で、製品構成と製品別の検証結果を読む。
+5. [Linux SBC と MCU の仮想デバイス接続](docs/virtual-board-adapters.md)で、実行環境と WebPanel の間の構成を読む。
+6. [疑似デバイスと仮想コントローラの通信仕様案](docs/virtual-device-protocol.md)で、TCP 上の JSON とバスごとの動作を読む。
+7. [接続先を名前で指定する](docs/service-registry.md)で、共通の名前辞書と各環境への渡し方を読む。
 
 ## 何をする作業台か
 

@@ -4,6 +4,12 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 
 製品ごとの設計、現在の試験結果と残作業は [GAR から Evv Product への移行](gar-product-migration.md) を参照してください。
 
+## 疑似デバイスと仮想コントローラの設計案
+
+1. [Linux SBC と MCU の仮想デバイス接続](virtual-board-adapters.md)では、Orange Pi と M5StickS3 を例に、実行環境ごとの接続点と共通化する範囲を説明します。
+2. [通信仕様案 v1](virtual-device-protocol.md)では、アダプタの TCP 待受、GPIO・I²C・SPI・UART の JSON データ、障害時の扱いを定義します。
+3. [接続先を名前で指定する](service-registry.md)では、名前辞書の形式と、同じ辞書から C/C++ と WebPanel 用のファイルを生成する設計を説明します。
+
 ## どこまで動いているか
 
 | 状態 | 内容 |
