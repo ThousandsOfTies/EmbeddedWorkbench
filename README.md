@@ -6,7 +6,7 @@ Embedded Workbench は、そのための組み込み開発の作業台です。�
 ## ドキュメントを読む順番
 
 1. この README で、Evv の概要と EvvBlink の実装例を読む。
-2. [設計思想](docs/concept.md)で、2nd BSP と App・Board・Tools・Product の分担を知る。
+2. [設計思想](docs/concept.md)で、Product Composition（製品構成）の考え方と App・Board・Tools・Product の分担を知る。
 3. [開発環境の再開手順](docs/README.md)で、WSL の準備と現時点で動く範囲を確認する。
 4. [移行記録](docs/gar-product-migration.md)で、製品構成と製品別の検証結果を読む。
 5. [Linux SBC と MCU の仮想デバイス接続](docs/virtual-board-adapters.md)で、実行環境と WebPanel の間の構成を読む。
@@ -21,7 +21,7 @@ Embedded Workbench は、そのための組み込み開発の作業台です。�
 
 ## 実装例 ― 同じLチカアプリを３つのボードへ
 
-Embedded Workbench では、アプリとボードを組み合わせて Product をつくります。この例では、LED を点滅させ、ボタンで点滅の速さを切り替える同じアプリを３つのボードで使います。
+App・Board・Tools に製品固有の配線やコード、ビルド・試験の手順を組み合わせて製品を定義することを、[Product Composition（製品構成）](docs/concept.md#product-composition-で製品を定義する)と呼びます。この例では、LED を点滅させ、ボタンで点滅の速さを切り替える同じアプリを３つのボードで使います。
 
 各 Product の `main` では、共通アプリ `evv-app-blink` の同じコミットを `repos/app/` に、使用するボードリポジトリを `repos/board/` に取り込みます。`product.json` がこの組み合わせを指定し、`hardware/connections.csv` がボタンと LED の配線を定義します。 [共通 App](https://github.com/ThousandsOfTies/evv-app-blink)
 
