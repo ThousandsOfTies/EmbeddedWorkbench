@@ -154,7 +154,7 @@ class LinuxSimulation:
             if path.exists() or path.is_symlink():
                 raise ValueError(f"Device already exists: {path}. Use a guest without physical peripherals.")
             if not (binaries / stub).is_file():
-                raise ValueError(f"Missing simulator stub {stub}. Run evv product build --for simulation first.")
+                raise ValueError(f"Missing simulator stub {stub}. Run evv sim build first.")
         self.display_line = next(
             (row["line"] for row in gpio if row["name"] in {"lcd_dc", "display_dc"}), None,
         )

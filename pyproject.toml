@@ -13,4 +13,4 @@ requires-python = ">=3.11"
 evv = "embedded_workbench.__main__:main"
 
 [tool.setuptools]
-packages = ["embedded_workbench"]
+packages = ["embedded_workbench", "embedded_workbench.openvmm"]

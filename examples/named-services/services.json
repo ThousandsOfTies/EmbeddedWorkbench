@@ -1,0 +1,9 @@
+{
+  "sticks3.gpio": "tcp://127.0.0.1:5100",
+  "sticks3.display-spi": "tcp://127.0.0.1:5300",
+  "sticks3.internal-i2c": "tcp://127.0.0.1:5200",
+  "buttons": "ws://127.0.0.1:8100/gpio",
+  "display": "ws://127.0.0.1:8300/lcd",
+  "servo-controller": "ws://127.0.0.1:8200/pwm",
+  "panel.health": "http://127.0.0.1:8080/health"
+}

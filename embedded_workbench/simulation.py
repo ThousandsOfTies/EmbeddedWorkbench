@@ -90,7 +90,28 @@ def session_directory(root):
     return state, token
 
 
-def manage(root, action, command, url):
+def show_logs(paths):
+    """Print at most the last 100 lines (64 KiB) per log, including stopped sessions."""
+    found = False
+    for path in paths:
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open("rb") as stream:
+            stream.seek(max(0, stream.seek(0, os.SEEK_END) - 65536))
+            lines = stream.read().decode("utf-8", errors="replace").splitlines()
+        # Redirected Windows terminals can use a legacy code page.
+        output = "\n".join([f"==> {path} <==", *lines[-100:]])
+        try:
+            print(output)
+        except UnicodeEncodeError as error:
+            print(output.encode(error.encoding, "backslashreplace").decode(error.encoding))
+        found = True
+    if not found:
+        raise ValueError("No simulator logs found. Start a session with 'evv sim start'.")
+    return 0
+
+
+def manage(root, action, command, url, *, env=None):
     if sys.platform != "linux":
         raise ValueError("Managed simulation requires Linux or WSL. Use sim run for foreground execution.")
     import fcntl
@@ -99,6 +120,8 @@ def manage(root, action, command, url):
     state, token = session_directory(root)
     control_path = state / f"{token}.sock"
     log_path = state / f"{token}.log"
+    if action == "logs":
+        return show_logs([log_path])
     with (state / f"{token}.lock").open("ab") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         active = control(control_path, b"status")
@@ -129,7 +152,7 @@ def manage(root, action, command, url):
             worker = subprocess.Popen(
                 [sys.executable, "-m", __name__, str(control_path), *command],
                 cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                start_new_session=True,
+                start_new_session=True, env=env,
             )
         try:
             until(lambda: control(control_path, b"status") and (not url or healthy(url)),

@@ -1,0 +1,3 @@
+# The guest kernel reads /init's shebang directly from the initramfs.
+embedded_workbench/openvmm/init_*.py text eol=lf
+skills/evv-setup/scripts/install.sh text eol=lf
