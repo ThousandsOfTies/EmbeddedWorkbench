@@ -146,4 +146,4 @@ GPIO・UART の通知を処理できない場合は接続を終了して試験�
 | 障害注入 | 書き込み受付直後に C を停止。D は期限内に失敗し再送しない。停止中の仮想時計でも試験が終了する |
 | 移植性 | Linux と MCU アダプタに同じテスト入力を与え、同じ C が返すバイトと部品状態を比較。時刻・正当な分割差は区別する |
 
-[前に戻る ― Linux SBC と MCU の仮想デバイス接続](virtual-board-adapters.md) · [次へ進む ― 接続先を名前で指定する](service-registry.md)
+[前に戻る ― Linux SBC と MCU の仮想デバイス接続](virtual-board-adapters.md) · [目次に戻る](../README.md#ドキュメントを読む順番) · [次へ進む ― 接続先を名前で指定する](service-registry.md)

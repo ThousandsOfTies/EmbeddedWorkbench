@@ -44,9 +44,9 @@ Snapdragon の Windows ARM64 上で Debian 13 の WSL 2 を使用し、`6.18.58.
 | StreamTx-RPI5 | 配布版と同じ Python App で、GStreamer のテストパターン、ILI9341 の実描画、App が受けたノブ入力を確認。 | ターゲットパッケージ作成済み。実カメラと受信機との組み合わせ試験が残る。 |
 | StreamRx-Lyra | WSL 用のネイティブビルドで、ILI9341 の実描画と App が受けたノブ入力を確認。 | 実機用 ARMv7 パッケージには RK3506 Buildroot SDK と GStreamer sysroot が必要。送受信の組み合わせ試験が残る。 |
 | VibeRemote-M5StickC | 同じ DeviceApplication の Node.js + WASM 版で、ボタン A と 135×240 の LCD を確認。応答はテストデータ。 | ESP32 用ファームウェア作成済み。実機の通信と音声は別途評価。 |
-| VibeRemote-M5StickS3 | 同じ DeviceApplication の Node.js + WASM 版で、ボタン A と 135×240 の LCD を確認。応答はテストデータ。 | ESP32-S3 用ファームウェア作成済み。実機の通信と音声は別途評価。 |
+| VibeRemote-M5StickS3 | 移行時は Node.js + WASM で共通 App を確認。その後、[パッチ適用版 Renode と StickS3 モデル](renode-sticks3.md)で配布用 BIN を起動し、WebPanel で A・B 入力と 135×240 の液晶表示を確認。 | 配布用 BIN の SHA-256 を照合済み。実機の通信と音声は別途評価。 |
 
-バイナリの一致を確認した範囲は、Blink と Orange Pi の配布成果物、および FRDM-IMX91S の BSP パッケージ用 App ELF です。Linux で同じ ELF を使うには CPU 命令、ABI、ライブラリ、使用するデバイス API の互換性が必要です。実機への展開時は SHA-256 も現地で照合し、信号のタイミング、配線、電気特性、ボード固有のドライバーを確認します。Lyra 系の ARMv7 製品と ESP32 系製品の WSL 試験は、共通 App が仮想入出力で動くことを確認しています。
+バイナリの一致を確認した範囲は、Blink と Orange Pi の配布成果物、FRDM-IMX91S の BSP パッケージ用 App ELF、VibeRemote-M5StickS3 の配布用 BIN です。Linux で同じ ELF を使うには CPU 命令、ABI、ライブラリ、使用するデバイス API の互換性が必要です。実機への展開時は SHA-256 も現地で照合し、信号のタイミング、配線、電気特性、ボード固有のドライバーを確認します。Lyra 系の ARMv7 製品を PC 用にビルドした試験と、ESP32 系製品の WASM 試験では、共通 App が仮想入出力で動くことを確認しています。
 
 ## 実行の入口
 
@@ -55,21 +55,21 @@ Snapdragon の Windows ARM64 上で Debian 13 の WSL 2 を使用し、`6.18.58.
 ```sh
 git submodule update --init --recursive
 evv product validate
-evv product build --for simulation
+evv sim list
 ```
 
-Blink-RPI5 と MyFriend-OrangePiZero2W は、先に `evv product build` で配布成果物を作ります。ビルド結果の照合情報をシミュレーションでも使います。その他の実機向けビルドも `evv product build` から呼び出せます。製品固有の SDK と出力先は、それぞれの README を参照してください。
+次に `evv sim build` を実行します。Blink の Pi 5・Orange Pi 版と MyFriend-OrangePiZero2W は、事前に `evv product build` で配布成果物を用意してください。ServoPet-IMX91S の ARM64 試験も実機用 App を再利用します。BSP を用意せず App だけを作る方法は [Product の README](https://github.com/ThousandsOfTies/EvvServoPet-IMX91S) を参照してください。
 
 `gpio-sim` や CUSE を使う Product の起動・確認・停止は、仮想デバイスの操作権限がある専用 Linux ゲストの、同じ root 環境から実行します。Node.js + WASM の Product は一般ユーザーで実行できます。
 
 ```sh
-evv product sim start
-evv product sim status
-evv product sim test
-evv product sim stop
+evv sim start
+evv sim status
+evv sim test
+evv sim stop
 ```
 
-前面起動には `evv product sim run` を使います。管理モードのログは `start` が表示する Linux の `/var/tmp/evv-<UID>/` にあります。WebPanel はループバックで公開します。固定の仮想デバイスを使う Linux Product は、同じゲストで一つずつ起動します。
+前面起動には `evv sim run` を使います。管理モードのログは `evv sim logs` で確認できます。ファイルは `start` が表示する Linux の `/var/tmp/evv-<UID>/` にあります。WebPanel はループバックで公開します。固定の仮想デバイスを使う Linux Product は、同じゲストで一つずつ起動します。
 
 ビルド・実行の共通依存は Python 3.11 以上、C/C++ コンパイラーと Make、OS 側の `gpio-sim`・configfs・CUSE、`libfuse3-dev` と Python の `aiohttp` です。Stream は GStreamer の開発ヘッダーと実行プラグイン、Tx は Python の GStreamer・SPI・GPIO バインディングも使います。Debian では `textoverlay` が `gstreamer1.0-x` に入っています。MyFriend の Orange Pi 版は Node.js 24 系、VibeRemote のシミュレーションビルドは製品指定の Node.js と Emscripten を使います。
 
@@ -80,3 +80,5 @@ evv product sim stop
 - [ ] Streams の隔離ゲストを組み合わせて、送信・発見・受信・再接続を既存のシナリオで再検証する。ブラウザーのカメラ入力は `v4l2loopback` が動く Linux で別に確認する。
 - [ ] AdhocApp の WebPanel で変更した距離を共有 VL53L0X モデルに反映する。
 - [ ] M5Stick のファームウェアを対象機種で確認し、物理通信と音声を検証する。MyFriend のヘッドレス音声も別に確認する。
+
+[前に戻る ― 開発環境の再開手順](README.md) · [目次に戻る](../README.md#ドキュメントを読む順番) · [次へ進む ― Linux SBC と MCU の仮想デバイス接続](virtual-board-adapters.md)

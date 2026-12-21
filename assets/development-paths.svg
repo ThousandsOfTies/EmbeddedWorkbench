@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 465" role="img" aria-labelledby="title description" lang="ja">
   <title id="title">Embedded Workbench の開発経路</title>
-  <desc id="description">編集先とビルド先はそれぞれローカル、リモート、Codespaces から選ぶ。MCU 向けの検証は Renode、Wokwi、Node.js と WASM。実機の候補は ESP32、STM32、RP2040、RP2350、Nordic nRF52840。</desc>
+  <desc id="description">編集先とビルド先はそれぞれローカル、リモート、Codespaces から選ぶ。SBC 向けの検証は WSL 2、OpenVMM、VirtualBox、AWS VM。MCU 向けの検証は Renode、Wokwi、Node.js と WASM。実機の候補は ESP32、STM32、RP2040、RP2350、Nordic nRF52840。</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#18283a"/>
@@ -76,8 +76,8 @@
       <text x="512" y="307" fill="#dfd2ff">MCU向け</text>
     </g>
     <g font-size="16" fill="#e1eafa">
-      <text x="512" y="176">VirtualBox / AWS VM / WSL 2</text>
-      <text x="512" y="203">Arm64 の例：Graviton / Arm64 WSL 2</text>
+      <text x="512" y="176">WSL 2 / OpenVMM</text>
+      <text x="512" y="203">VirtualBox / AWS VM (Graviton)</text>
       <text x="512" y="339">Renode / Wokwi</text>
       <text x="512" y="367">Node.js + WASM</text>
     </g>

@@ -1,6 +1,6 @@
 # Snapdragon 機で Embedded Workbench の開発を再開する
 
-Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリングプロジェクトです。最初に引き継ぐのは、**実機の代わりに WebPanel の部品を触り、組み込み Linux アプリが返した結果をその場で見られること**です。たとえば仮想ボタンを押すと、アプリが GPIO 入力を読み、出力を変え、パネルの LED の点滅速度が変わります。ボタンの押し方とアプリからの応答の両方を確かめられます。[コンセプトと対象範囲](concept.md)
+Snapdragon 搭載の Windows PC で、ARM64 WSL 2 を使った Evv の動作確認を再開するための記録です。初めて使う場合は [Evv の導入手順](setup.md) から始めてください。開発の流れは[概要](overview.md)、設計の背景は[設計思想](concept.md)にまとめています。
 
 製品ごとの設計、現在の試験結果と残作業は [GAR から Evv Product への移行](gar-product-migration.md) を参照してください。
 
@@ -15,7 +15,9 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 | 状態 | 内容 |
 | --- | --- |
 | GAR で実測済み | 2026-12-05 に Snapdragon の Arm64 WSL 2 で、ブラウザ → Bridge → `gpio-sim` → AArch64 の C アプリ → GPIO 出力 → ブラウザ、の往復を確認。対象は GAR の `gpio_led_button`。 |
-| Embedded Workbench にあるもの | `evv product validate`、`build`、`sim run/start/status/test/stop`。共通 Blink App と配線 CSV は Product が選ぶ。 |
+| Embedded Workbench にあるもの | 製品の構成と実機は `evv product`、シミュレーションは `evv sim` で操作する。[コマンド一覧](cli-and-setup.md)を参照。共通 Blink App と配線 CSV は Product が選ぶ。 |
+| [OpenVMM で実測済み](openvmm.md) | Windows ARM64 で Pi 5 用 Blink の WebPanel 入出力と、別々の Linux VM に載せた Stream TX・RX 間の映像転送と LCD 更新を確認。試験対応のため `--simulator openvmm` を指定する。 |
+| [StickS3 のバイナリ透過シミュレーション](renode-sticks3.md) | パッチ適用版 Renode と Evv のボードモデルで VibeRemote の実機用 BIN を起動。Product 直下の `simulation/renode.py` で WebPanel から A・B 操作と液晶の応答を確認できる。 |
 | WSL で実測済み | Pi 5 向けの ARM64 Blink 実行ファイルを使い、WebPanel の仮想ボタンで LED の点滅間隔を切り替えた。実機の照合が残る。 |
 
 ## どの資産をどう使うか
@@ -30,23 +32,15 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 
 ## Snapdragon 機で最初に行うこと
 
-1. **作業台を取得する。** 新規環境では PowerShell で以下を実行する。既存のチェックアウトがある場合は、その作業ツリーの変更を確認して `main` の資料を取り込む。最後のコマンドで現在の Product 操作を確認できる。
+1. **WSL の環境を確認する。** PowerShell で `wsl -l -v` を実行し、使用するディストリビューションを確認します。その Linux シェルで `uname -m` が `aarch64` を返すことと、`uname -r` でカーネルの版を確認します。
+2. **Linux 側の Evv を確認する。** ビルドと試験には[従来版の手順](python-cli.md)に従って WSL 側の仮想環境を有効にし、`evv product --help` を実行します。Product のサブモジュールと、[Pi 5 版 Blink](https://github.com/ThousandsOfTies/EvvBlink-RPI5) のビルド環境を準備します。
+3. **Pi 5 版 Blink を試す。** 仮想 GPIO を用意した専用 WSL ゲストで `EvvBlink-RPI5` に移動し、[ビルドと試験のコマンド](cli-and-setup.md#コマンド体系)を順に実行します。`evv sim start` の後に WebPanel を開き、ボタンと LED の動作を確認します。
 
-   ```powershell
-   git clone https://github.com/ThousandsOfTies/EmbeddedWorkbench.git
-   cd EmbeddedWorkbench
-   py -3 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -e .
-   .\.venv\Scripts\evv.exe product --help
-   ```
+### 移行前の GAR と比較する場合のみ
 
-   Python は 3.11 以上を使用する。別リポジトリの Product を試す場合は、`git clone --recurse-submodules` で取得すると、その Product が指定した App・Board・tools の版が揃う。
+以前使った GAR のワークスペースで `gar sim gpio check` を実行し、上の実測記録に沿って C サンプルを動かす。設定が残っていない場合は [GAR の初期設定](https://github.com/ThousandsOfTies/GaplessAgentRuntime/blob/104ea386380212ce1a8174291c0fd678cc3feb6d/docs/00_ZERO_TO_TARGET_TUTORIAL.md)から始める。
 
-2. **以前の GAR の動作を再確認する。** PowerShell の `wsl -l -v` で使うディストリビューションを確認し、その Linux シェルで `uname -m` が `aarch64` を返すことと、`uname -r` のカーネル名を確認する。以前使った GAR のワークスペースで `gar sim gpio check` を実行し、上の実測記録に沿って C サンプルを動かす。設定が残っていない場合は [GAR の初期設定](https://github.com/ThousandsOfTies/GaplessAgentRuntime/blob/104ea386380212ce1a8174291c0fd678cc3feb6d/docs/00_ZERO_TO_TARGET_TUTORIAL.md)から始める。
-
-   パネルの GPIO 17 を操作し、アプリのログと GPIO 18 の LED の両方が応答すれば、移行前の基準を再現できた。入力が届かないときは、実測時にも問題になったカーネルの `CONFIG_GPIO_SIM` と、`/dev/gpiochip0` がキャラクターデバイスかを先に確認する。
-
-3. **Pi 5 用 Blink を試す。** `EvvBlink-RPI5` で `evv product validate`、`evv product build`、`evv product build --for simulation` を実行する。仮想 GPIO を用意できる専用 WSL ゲストで `evv product sim start` を実行し、WebPanel を開く。確認には `evv product sim test`、終了には `evv product sim stop` を使う。
+パネルの GPIO 17 を操作し、アプリのログと GPIO 18 の LED の両方が応答すれば、移行前の基準を再現できた。入力が届かないときは、実測時にも問題になったカーネルの `CONFIG_GPIO_SIM` と、`/dev/gpiochip0` がキャラクターデバイスかを先に確認する。
 
 ## 最初の移行の完了条件
 
@@ -55,3 +49,5 @@ Embedded Workbench は Gapless Agent Runtime（GAR）のリファクタリング
 - **実機へ渡した成果物を追える。** Arm64 WSL 2 と Pi 5 で実行した Blink の SHA-256 を記録し、実機のボタンと LED でも反転間隔の切り替えを確認する。
 
 StreamTx のノブと液晶は GStreamer のテストパターンで確認した。ブラウザーからのカメラ入力には `v4l2loopback` が使える環境が必要。NXP の FRDM-IMX91S では、実機用 App を仮想 I²C に接続して PWM と停止まで確認した。MCU を扱う場合は、配線を既存シミュレータに渡す [ESP32 と Wokwi の例](../examples/esp32-button-led/README.md)を参照できる。
+
+[前に戻る ― 設計思想](concept.md) · [目次に戻る](../README.md#ドキュメントを読む順番) · [次へ進む ― 移行記録](gar-product-migration.md)

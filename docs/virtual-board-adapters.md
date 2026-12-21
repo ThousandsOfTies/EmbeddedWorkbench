@@ -42,7 +42,7 @@ flowchart TB
 
 ## MCU の設計例 — M5StickS3
 
-**以下は接続設計であり、StickS3 が Renode で起動したという記録ではない。** まず SoC モデルでファームウェアが対象のバスを操作できることを確かめる。GPIO や SPI のソケットを用意しても、未実装のブート処理やタイマーを補うことはできない。
+以下は共通の接続設計を示す。[StickS3 の Renode 試験](renode-sticks3.md)では配布 BIN から起動し、GPIO と SPI3 を介した WebPanel 操作を確認した。現行のローカル実験は Renode の標準出力と一時ファイルを介し、ブラウザーとは HTTP で通信する。共通 TCP 仕様への接続は未検証。
 
 ### ボードと製品を組み立てる
 
@@ -111,6 +111,7 @@ D/C を書いた同じアプリが、SPI の同期書き込みから戻った後
 | --- | --- |
 | [Linux 起動処理](../embedded_workbench/linux_sim.py) が実行用ディレクトリに `hardware.sock` のパスを設定。[Web Bridge](https://github.com/ThousandsOfTies/evv-tools/blob/777194d01b6cfce940621200a26fd2b43e7facd4/targets/linux-device/runtime/web-bridge/bridge.py) が待ち受け、CUSE 側から接続する | D がバス別に TCP で待ち受け、各 C が接続する。旧 `GAR_HW_SIM_SOCK` を新規バスの接続先として流用しない |
 | [I²C スタブ](https://github.com/ThousandsOfTies/evv-tools/blob/777194d01b6cfce940621200a26fd2b43e7facd4/targets/linux-device/runtime/i2c-stub/cuse_i2c.c) がアドレスごとに IC 実装を呼ぶ。LCD スタブも SPI を解釈してから画素を送る | レジスタや表示メモリを処理するコードを C に切り出し、D にはバスと制御線の処理を残す。現在のソケットへ C を追加接続するだけでは元の転送を受け取れない |
+| [StickS3 の Renode 試験](renode-sticks3.md)では、WebPanel から仮想 GPIO に入力し、配布用 BIN が SPI3 に送ったデータを仮想 ST7789P3 で画素に変換する | 現行の標準出力と一時ファイルによる受け渡しを、バス別の TCP 接続に移す。ボタン入力と画面復帰を同じ手順で照合する |
 | [StickS3 の WASM 用入口](https://github.com/ThousandsOfTies/EvvVibeRemote-M5StickS3/blob/269d60eaa80137be0ed7c4760baf75530183eab9/simulation/host-entry.cpp) が C++ アプリにボタン等を渡し、Node.js が LVGL の画素を提供する | 既存のアプリ試験として維持。既に描かれた画素から SPI コマンドを推定しない。実機用ファームの検証は別経路として記録する |
 | [evv-tools の Renode 計画](https://github.com/ThousandsOfTies/evv-tools/blob/68930ee9da2492fb5d0b18031e4360414e465e4e/targets/esp32/renode/ROADMAP.md) ではサンプルの Xtensa ELF と UART を確認 | まず利用可能な仮想ボードでバスを検証する。対象 MCU の起動、SDK 初期化、実製品の動作確認はそれぞれ独立の到達点とする |
 
@@ -121,4 +122,4 @@ D/C を書いた同じアプリが、SPI の同期書き込みから戻った後
 3. **MCU**。エミュレータの GPIO、UART、I²C、SPI を小さなテストファームで個別に確認する。Linux と同じ IC モデルに同じ操作を与え、返った値と最終状態を照合する。
 4. **実製品**。対象ファームが起動し、使用する周辺回路が揃ってから製品シナリオを実行する。成果物のハッシュ、エミュレータの版、未再現の機能を記録する。実機との電気特性、無線、タイミングの照合は別に行う。
 
-[目次に戻る](../README.md#ドキュメントを読む順番) · [次へ進む ― 通信仕様案](virtual-device-protocol.md)
+[前に戻る ― 移行記録](gar-product-migration.md) · [目次に戻る](../README.md#ドキュメントを読む順番) · [次へ進む ― 疑似デバイスと仮想コントローラの通信仕様案](virtual-device-protocol.md)
