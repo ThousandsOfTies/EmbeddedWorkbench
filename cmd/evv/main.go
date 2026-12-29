@@ -16,6 +16,7 @@ var version = "dev"
 
 const usage = `Usage: evv <command> [options]
 
+  product create DIR [options]                 Create a new Product repository
   product [--root DIR] <action>                 Product and hardware
   sim [--root DIR] <action> [--simulator NAME]  Simulation
   services                                      Named endpoints (TODO)
@@ -25,7 +26,7 @@ const usage = `Usage: evv <command> [options]
 Run 'evv product --help' or 'evv sim --help' for actions.
 `
 
-const productActions = "validate build deploy start status logs test stop"
+const productActions = "create validate build deploy start status logs test stop"
 const simActions = "list build run start status logs test stop"
 
 func main() {
@@ -59,7 +60,7 @@ func run(args []string, out io.Writer) error {
 		return fmt.Errorf("unknown command %q. See 'evv --help'", group)
 	}
 
-	root := "."
+	root := ""
 	args = args[1:]
 	if len(args) > 0 && args[0] == "--root" {
 		if len(args) < 2 || args[1] == "" || strings.HasPrefix(args[1], "-") {
@@ -69,10 +70,13 @@ func run(args []string, out io.Writer) error {
 	}
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintf(out, "Usage: evv %s [--root DIR] <action>\nActions: %s\n", group, actions)
-		fmt.Fprintln(out, "Only 'evv sim list' is implemented in this preview. Other actions are TODO.")
+		fmt.Fprintln(out, "Available in this preview: 'evv product create' and 'evv sim list'. Other actions are TODO.")
 		return nil
 	}
 	action := args[0]
+	if group == "product" && action == "create" {
+		return createProduct(root, args[1:], out)
+	}
 	if group == "sim" && action == "list" {
 		if len(args) != 1 {
 			return fmt.Errorf("usage: evv sim [--root DIR] list")

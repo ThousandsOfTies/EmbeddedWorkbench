@@ -14,7 +14,7 @@ App・Board・Product は独立したリポジトリで、既定ブランチは�
 
 ## ローカルに Product を作る
 
-Git と Python 3.11 以降を用意し、Embedded Workbench のルートで実行します。Windows で `evv-install` 済みなら `python` に `./.venv/Scripts/python.exe` を使えます。
+この例では、付属の `create_demo.py` で 3 つの Product をまとめて作成します。Git と Python 3.11 以降を用意し、Embedded Workbench のルートで実行します。Windows で[従来の Python 版](../../docs/python-cli.md)を導入済みなら、`python` に `./.venv/Scripts/python.exe` を使えます。
 
 ```powershell
 python examples/multi-board/create_demo.py build/multi-board-rp2350

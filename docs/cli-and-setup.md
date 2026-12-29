@@ -4,7 +4,43 @@
 
 ## コマンド体系
 
-[単体版の導入手順](setup.md)に沿って `evv` を PATH に登録します。Go 版で現在使えるのは `evv --help`、`evv --version` と `evv sim list` です。以下の表は移行対象も含みます。ビルドや試験を含む一連の操作例は[従来版](python-cli.md)で実行できます。
+[単体版の導入手順](setup.md)に沿って `evv` を PATH に登録します。Go 版では `evv product create` と `evv sim list` が使えます。ビルドや試験を含む一連の操作例は[従来版](python-cli.md)で実行できます。
+
+### Product を新規作成する
+
+Git を用意し、作業用の親ディレクトリで実行します。人も AI もこのコマンドで同じ構成のリポジトリを作れます。
+
+```sh
+evv product create EvvDemo-RPI5
+```
+
+新しいディレクトリに Git の `main` ブランチを用意します。既存のディレクトリを指定すると、空でもエラーになります。初回コミットや GitHub への公開は行いません。
+
+| 作成先 | 内容 |
+| --- | --- |
+| `product.json` | 製品 ID、App・Board・Tools の参照先、配線 CSV のパス |
+| `hardware/connections.csv` | 実機と仮想環境で共有する配線のヘッダー行 |
+| `src/` | 製品固有のコードを置くディレクトリ |
+| `repos/` | App・Board・Tools のサブモジュールを置くディレクトリ |
+
+製品 ID はディレクトリ名の先頭の `Evv` を除き、小文字にした値です。上の例では `demo-rpi5` になります。`--id` で別の ID を指定できます。
+
+使用する部品が決まっている場合は、作成時に URL を指定できます。次は別の Product に Blink の App・Board・Tools を取り込む例です。
+
+```sh
+evv product create EvvSample-RPI5 \
+  --app https://github.com/ThousandsOfTies/evv-app-blink.git \
+  --board https://github.com/ThousandsOfTies/evv-board-raspberry-pi-5.git \
+  --tools https://github.com/ThousandsOfTies/evv-tools.git
+```
+
+指定した部品だけを `repos/app`、`repos/board`、`repos/tools` に Git サブモジュールとして追加します。省略した部品は後から Product のルートで `git submodule add <URL> repos/app` のように追加できます。URL をすべて省略すると、オフラインでひな形を作れます。
+
+部品の取得が途中で失敗した場合も、ひな形と取得済みの部品は残ります。`git submodule status` で登録状況を確認し、不足する部品を追加してください。
+
+作成後は [Product の実装例](product-example.md)を参考に、実際の配線、起動コード、ビルドや試験の手順を製品に合わせて定義します。
+
+### 既存の Product を操作する
 
 Product のルートで、最初の引数に操作対象を指定します。別のディレクトリからは `evv product --root EvvBlink-RPI5 validate` や `evv sim --root EvvBlink-RPI5 list` のように対象を選べます。
 
@@ -78,15 +114,18 @@ AI が不具合を調査する過程では、ログの読み方や試すべき�
 
 ## 配布と初期設定
 
-[Go 製の CLI](../cmd/evv/main.go) はユーザーごとに 1 つ配置します。[Plugin](../plugin.json) には AI が読む手順と導入用スクリプトを含めます。導入後に Plugin を削除しても、端末で同じ実行ファイルを使えます。配置先と確認方法は[導入手順](setup.md)にまとめています。
+[Go 製の CLI](../cmd/evv/main.go) と AI 用のスキルは、Evv を使う環境ごとに導入します。Windows と WSL の両方で使う場合は、Windows の PowerShell と WSL にログインしたシェルでそれぞれ[導入手順](setup.md)を実行します。
+
+AI に CLI の導入や更新を依頼するときは、`gh skill install` で [`evv-setup`](../skills/evv-setup/SKILL.md) を `~/.agents/skills/` に配置します。導入後は Product の新規作成も含めて、人と AI が同じ CLI を使います。
 
 Product が必要とするツールは、選んだ操作に応じて準備します。たとえば Blink の `evv sim build` は `product.json` の `evv.simulation_build` から `build.py verify` を選びます。配線情報をアプリの設定に変換する処理は Product が持ちます。
 
 ### 将来の TODO
 
 - [ ] OS・CPU 別のバイナリとチェックサムを GitHub Releases に公開し、インストーラーで取得・照合する。
-- [ ] Plugin 経由での `/evv-setup`、更新、削除、別の AI ツールからの再導入を検証する。
-- [ ] Product 固有のスクリプトと共有モジュールの依存解決方法を決める。
+- [ ] Windows と WSL のそれぞれで、複数のエージェントが `~/.agents/skills/` のスキルを更新後も共有できることを確認する。
+- [ ] [配線の読み込みと検査](../embedded_workbench/wiring.py)と [Linux の疑似デバイス管理](../embedded_workbench/linux_sim.py)を、Go 版 CLI、共有ツール、シミュレーターのどこで提供するか決める。
+- [ ] 既存の Product との互換性を保ちながら、製品ごとのスクリプトが必要とする版の共有モジュールを配布する方法を決める。
 - [ ] 製品の検証・ビルド・実機操作、シミュレーター管理、名前解決、ローカル試験を Go 版に移行する。
 - [ ] Pi 5 版 Blink でビルドから仮想環境での試験・停止までを従来版と比較する。
 

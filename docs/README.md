@@ -4,6 +4,10 @@ Snapdragon 搭載の Windows PC で、ARM64 WSL 2 を使った Evv の動作確�
 
 製品ごとの設計、現在の試験結果と残作業は [GAR から Evv Product への移行](gar-product-migration.md) を参照してください。
 
+## 実装済みの接続
+
+[Evv Bridge の TCP 接続](evv-bridge.md)に、Koyori 作業コピーの構成、EVV/2 の JSON Lines 仕様、Renode・QEMU・Linux VM で確認した範囲をまとめています。
+
 ## 疑似デバイスと仮想コントローラの設計案
 
 1. [Linux SBC と MCU の仮想デバイス接続](virtual-board-adapters.md)では、Orange Pi と M5StickS3 を例に、実行環境ごとの接続点と共通化する範囲を説明します。
