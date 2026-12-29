@@ -1,5 +1,5 @@
 #!/usr/bin/python3.13 -IBuS
-"""PID 1 for the RAM-only guest. GPIO is driven by the original product and bridge."""
+"""PID 1 for the RAM-only Blink guest. GPIO is driven by the original product and bridge."""
 import os
 import sys
 
@@ -8,6 +8,7 @@ if os.getpid() != 1 or sys.argv[1:] != ["evv-openvmm-blink"]:
 
 import ctypes
 import hashlib
+import json
 import logging
 import subprocess
 import time
@@ -40,14 +41,20 @@ def run():
         mount(fs, dest)
     print("EVV kernel", os.uname().release, os.uname().machine,
           "boot_id", Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+    cfg_path = Path("/hardware/guest.json")
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.is_file() else {}
+    port = str(cfg.get("port", 8791))
+    use_env_chip = bool(cfg.get("use_env_chip", False))
+
     checksum = hashlib.sha256(Path("/blink").read_bytes()).hexdigest()
-    if Path("/SHA256SUMS").read_text().strip() != checksum + "  blink":
+    sums = Path("/SHA256SUMS").read_text().splitlines()
+    if checksum + "  blink" not in sums:
         raise ValueError("Guest Blink SHA-256 mismatch")
     print("EVV guest verified /blink sha256=" + checksum)
 
     sys.path[:0] = [WEB, "/usr/lib/python3/dist-packages"]
     os.environ.update(GAR_HARDWARE_DIR="/hardware", GAR_BRIDGE_HOST="0.0.0.0",
-                      GAR_BRIDGE_PORT="8791", GAR_BRIDGE_ALLOWED_HOSTS="localhost,127.0.0.1")
+                      GAR_BRIDGE_PORT=port, GAR_BRIDGE_ALLOWED_HOSTS="localhost,127.0.0.1")
     import asyncio
     import bridge
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
@@ -84,7 +91,11 @@ def run():
                 await asyncio.sleep(0.01)
             else:
                 raise TimeoutError("bridge socket")
-            blink = await asyncio.create_subprocess_exec("/blink", "--gpiochip", str(chip))
+            if use_env_chip:
+                env = dict(os.environ, EVV_SIM_CHIP=str(chip))
+                blink = await asyncio.create_subprocess_exec("/blink", env=env)
+            else:
+                blink = await asyncio.create_subprocess_exec("/blink", "--gpiochip", str(chip))
             exe = os.readlink(f"/proc/{blink.pid}/exe")
             os.write(1, f"EVV running {exe} pid {blink.pid}\n".encode())
             done, _ = await asyncio.wait([service, asyncio.create_task(blink.wait())],

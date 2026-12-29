@@ -1,5 +1,6 @@
-"""Start, check or stop the local EvvBlink-RPI5 guest from Windows."""
+"""Start, check or stop a local EvvBlink guest from Windows."""
 import argparse
+import csv
 import json
 import msvcrt
 import os
@@ -13,17 +14,49 @@ from urllib.request import ProxyHandler, build_opener
 
 from runtime import verify_inputs, HERE, IMAGE, IMAGE_HASH, VMM, VMM_HASH, digest
 
+BLINK_PROFILES = {
+    "blink": {"product": "EvvBlink-RPI5", "port": 8791, "evv_dir": ".evv"},
+    "blink-orangepi-zero2w": {"product": "EvvBlink-OrangePiZero2W", "port": 8802, "evv_dir": ".evv"},
+    "blink-orangepi-zero3w": {"product": "EvvBlink-OrangePiZero3W", "port": 8803, "evv_dir": ".evv"},
+    "blink-lyra-plus": {"product": "EvvBlink-LyraPlus", "port": 8812, "evv_dir": ".evv/simulation"},
+}
+
 ROOT = HERE.parent
-GUEST = HERE / "blink"
-PRODUCT = ROOT / "EvvBlink-RPI5"
+HTTP = build_opener(ProxyHandler({}))
+
+PROFILE = "blink"
+GUEST = HERE / PROFILE
+PRODUCT = ROOT / BLINK_PROFILES[PROFILE]["product"]
+EVV_DIR = PRODUCT / BLINK_PROFILES[PROFILE]["evv_dir"]
 INITRD = GUEST / "blink.cpio.gz"
-PORT = 8791
+PORT = BLINK_PROFILES[PROFILE]["port"]
 URL = f"http://127.0.0.1:{PORT}"
 LOGS = GUEST / "logs"
 LOCK = GUEST / "vm.lock"
 STOP = GUEST / "stop.request"
 CURRENT = GUEST / "current.txt"
-HTTP = build_opener(ProxyHandler({}))
+
+
+def configure(profile_name):
+    global PROFILE, GUEST, PRODUCT, EVV_DIR, INITRD, PORT, URL, LOGS, LOCK, STOP, CURRENT
+    cfg = BLINK_PROFILES[profile_name]
+    PROFILE = profile_name
+    GUEST = HERE / profile_name
+    PRODUCT = ROOT / cfg["product"]
+    EVV_DIR = PRODUCT / cfg["evv_dir"]
+    INITRD = GUEST / "blink.cpio.gz"
+    PORT = cfg["port"]
+    URL = f"http://127.0.0.1:{PORT}"
+    LOGS = GUEST / "logs"
+    LOCK = GUEST / "vm.lock"
+    STOP = GUEST / "stop.request"
+    CURRENT = GUEST / "current.txt"
+
+
+def expected_lines():
+    with (EVV_DIR / "gpio.csv").open(newline="", encoding="utf-8") as stream:
+        rows = {row["name"]: str(int(row["line"])) for row in csv.DictReader(stream)}
+    return rows["button"], rows["led"]
 
 
 def verify():
@@ -33,8 +66,9 @@ def verify():
     verify_inputs("blink", manifest["inputs"])
     if digest(INITRD) != manifest["initrd"]:
         raise SystemExit("Blink initramfs changed. Rebuild it.")
-    target = digest(PRODUCT / ".evv/blink")
-    if (PRODUCT / ".evv/SHA256SUMS").read_text().strip() != target + "  blink":
+    target = digest(EVV_DIR / "blink")
+    sums = (EVV_DIR / "SHA256SUMS").read_text(encoding="ascii").splitlines()
+    if target + "  blink" not in sums:
         raise SystemExit("Product checksum mismatch.")
     return target
 
@@ -60,9 +94,10 @@ def running():
 
 def healthy():
     try:
+        button, led = expected_lines()
         with HTTP.open(URL + "/api/state", timeout=0.7) as resp:
             gpio = json.load(resp)["gpio"]
-            return "17" in gpio["buttons"] and "18" in gpio["leds"]
+            return button in gpio["buttons"] and led in gpio["leds"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
@@ -74,7 +109,7 @@ def logdir():
 def serve():
     lock = acquire()
     if lock is None:
-        raise SystemExit("Another Blink guest is running.")
+        raise SystemExit(f"Another {PROFILE} guest is running.")
     with lock:
         expected = verify()
         with socket.socket() as sock:
@@ -87,7 +122,7 @@ def serve():
         print(out, flush=True)
         args = [str(VMM), "--hypervisor", "whp", "--hv", "-p", "1", "-m", "256M",
                 "-k", str(IMAGE), "-r", str(INITRD), "--com1", "file=serial.log",
-                "--net", f"consomme:hostfwd=tcp:127.0.0.1:{PORT}-:8791",
+                "--net", f"consomme:hostfwd=tcp:127.0.0.1:{PORT}-:{PORT}",
                 "--guest-shutdown-action", "exit:0", "--guest-reset-action", "exit:3",
                 "--guest-crash-action", "exit:4", "-c",
                 "console=ttyAMA0,115200 loglevel=4 panic=-1 rdinit=/init -- evv-openvmm-blink"]
@@ -133,9 +168,10 @@ def serve():
 def start():
     if not running():
         verify()
+        cmd = [sys.executable, "-B", str(Path(__file__).resolve()), "--profile", PROFILE, "run"]
         with (GUEST / "launcher.log").open("ab") as log:
-            child = subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), "run"],
-                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log,
+                                     stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW)
             for _ in range(350):
                 if child.poll() is not None:
@@ -169,7 +205,8 @@ def stop():
 def test():
     status()
     verify()
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "EmbeddedWorkbench"), NO_PROXY="127.0.0.1")
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "EmbeddedWorkbench"),
+               NO_PROXY="127.0.0.1,localhost")
     result = subprocess.run([sys.executable, "-B", "simulate.py", "test"], cwd=PRODUCT,
                             env=env, capture_output=True)
     (logdir() / "product-test.log").write_bytes(result.stdout + result.stderr)
@@ -183,5 +220,8 @@ def test():
 if __name__ == "__main__":
     commands = {"start": start, "run": serve, "stop": stop, "status": status, "test": test}
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=tuple(BLINK_PROFILES), default="blink")
     parser.add_argument("action", choices=commands)
-    commands[parser.parse_args().action]()
+    args = parser.parse_args()
+    configure(args.profile)
+    commands[args.action]()

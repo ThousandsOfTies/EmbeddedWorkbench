@@ -172,9 +172,11 @@ MCU の配布物を試すときは Renode を第一候補とします。App を�
 | 試験の経路 | 何を確認するか |
 | --- | --- |
 | Linux SBC 向けの配布バイナリを Arm64 版 WSL 2 で実行 | CPU 命令、ABI、ライブラリ、カーネル API が合う場合に、実機へ渡す ELF をそのまま実行する。SHA-256 で成果物の同一性を確認し、疑似デバイスへの入出力を試す。EvvBlink-RPI5 がこの例。 |
-| Linux SBC ごとに OpenVMM で独立したゲストを起動 | Windows ARM64 上で、同じカーネルイメージから VM ごとに別の Linux を起動する。Blink では配布用 ELF を実行し、Stream では TX と RX の間の映像転送を試す。Lyra の RX は同じソースを ARM64 向けにビルドする。 |
+| Linux SBC ごとに OpenVMM で独立したゲストを起動 | Windows ARM64 上で、同じカーネルイメージから VM ごとに別の Linux を起動する。Blink では配布用 ELF（ARMv7 機は ARM64 シミュレーション版）を実行し、ServoPet / MyFriend は仮想 I²C・SPI・GPIO 上で動作を確認する。Stream では TX と RX の間の映像転送を試す。 |
 | MCU 用ファームウェアを Renode で実行 | [StickS3 の試験](renode-sticks3.md)では、tlib にパッチを適用し、Evv のボードモデルを読み込んだ。VibeRemote の実機用 BIN から ESP-IDF と FreeRTOS が起動し、WebPanel の A・B 入力に応じてアプリが SPI3 経由で液晶を更新した。 |
 | MCU 向け App を開発 PC 用にビルド | WASM はアプリの補助試験に使う。VibeRemote では実機と共有する C++ のロジックや画面遷移を試せる。実機用ファームウェアの起動、ドライバ、割り込みの検証は別に行う。 |
+
+**Linux SBC の現行 OK 条件**：OpenVMM はまだ普及途上であるため、当面は **WSL 2（`local`）と OpenVMM（`--simulator openvmm`）の両方で起動・試験・停止が通ること** を Linux SBC Product の受け入れ条件とします。
 
 同じバイナリを使っても、仮想環境で再現できる範囲はデバイスモデルによって決まります。実配線、電圧、信号のタイミング、無線の動作は実機で照合します。[製品別の試験結果](gar-product-migration.md#この-pc-での試験結果)と、[配線から Wokwi の回路とテストを作る例](../examples/esp32-button-led/README.md)も参照してください。
 

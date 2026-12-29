@@ -1,12 +1,19 @@
 # OpenVMM で Linux SBC を動かす
 
-Windows ARM64 の PC で、製品ごとに Linux を起動するための Simulator です。現在は試験対応です。単体の GPIO 入出力と、2 製品を仮想 LAN でつないだ映像転送を試せます。
+Windows ARM64 の PC で、製品ごとに Linux を起動するための Simulator です。**当面の Linux SBC Product の OK 条件は、WSL 2（`local`）と OpenVMM（`--simulator openvmm`）の両方で確認が取れること**です。
 
-| Product | `openvmm` で起動する構成 | WebPanel |
-| --- | --- | --- |
-| EvvBlink-RPI5 | VM 1 台。Pi 5 用の AArch64 ELF をそのまま実行 | [ボタンと LED](http://127.0.0.1:8791/) |
-| EvvStreamTx-RPI5 | TX と RX の 2 台。TX は製品の Python アプリからテスト映像を配信 | [送信](http://127.0.0.1:8796/) |
-| EvvStreamRx-Lyra | 同じ 2 台。RX は製品の C++ ソースを ARM64 用にビルド | [受信 LCD](http://127.0.0.1:8797/) |
+| Product | `openvmm` プロファイル | `openvmm` で起動する構成 | WebPanel |
+| --- | --- | --- | --- |
+| EvvBlink-RPI5 | `blink` | VM 1 台。Pi 5 用の AArch64 ELF をそのまま実行 | [ボタンと LED](http://127.0.0.1:8791/) |
+| EvvBlink-OrangePiZero2W | `blink-orangepi-zero2w` | VM 1 台。Orange Pi Zero 2W 用の AArch64 ELF をそのまま実行 | [ボタンと LED](http://127.0.0.1:8802/) |
+| EvvBlink-OrangePiZero3W | `blink-orangepi-zero3w` | VM 1 台。Orange Pi Zero 3W 用の AArch64 ELF をそのまま実行 | [ボタンと LED](http://127.0.0.1:8803/) |
+| EvvBlink-LyraPlus | `blink-lyra-plus` | VM 1 台。ARM64 シミュレーションビルドを実行（実機は ARMv7） | [ボタンと LED](http://127.0.0.1:8812/) |
+| EvvServoPet-IMX91S | `servopet-imx91s` | VM 1 台。CUSE I²C（PCA9685）+ `gar-servoctl` | [サーボ制御](http://127.0.0.1:8768/) |
+| EvvServoPet-Lyra | `servopet-lyra` | VM 1 台。CUSE I²C（PCA9685）+ ARM64 シミュレーションビルド（実機は ARMv7） | [サーボ制御](http://127.0.0.1:8767/) |
+| EvvMyFriend-OrangePiZero2W | `myfriend-orangepi-zero2w` | VM 1 台。gpio-sim + CUSE SPI/I²C + Node 顔アプリ + ボディ制御（ARM64 配布バンドル） | [顔・ボディ](http://127.0.0.1:8793/) |
+| EvvMyFriend-LyraZeroW | `myfriend-lyra-zero-w` | VM 1 台。gpio-sim + CUSE SPI + Node 顔アプリ（ARM64 シミュレーションビルド） | [顔・ロータリー](http://127.0.0.1:8794/) |
+| EvvStreamTx-RPI5 | `stream-tx` | TX と RX の 2 台。TX は製品の Python アプリからテスト映像を配信 | [送信](http://127.0.0.1:8796/) |
+| EvvStreamRx-Lyra | `stream-rx` | 同じ 2 台。RX は製品の C++ ソースを ARM64 用にビルド | [受信 LCD](http://127.0.0.1:8797/) |
 
 **Stream は TX と RX で 1 組です。** どちらのディレクトリからでも同じ組を起動・確認・停止します。両方で起動コマンドを実行する必要はありません。別の PC や物理 LAN への接続は不要です。
 
@@ -96,7 +103,7 @@ evv sim test --simulator openvmm
 
 ## Product 側の宣言
 
-`product.json` の `evv.simulator` は既存の `local` 用です。追加の選択肢は `evv.simulators.openvmm.profile` で宣言します。対応する値は `blink`、`stream-tx`、`stream-rx` です。起動や仮想 LAN の制御は [Embedded Workbench 側](../embedded_workbench/openvmm/) に集約しています。別の Product で使う場合は、その製品に合うゲスト構成と試験の追加が必要です。
+`product.json` の `evv.simulator` は既存の `local` 用です。追加の選択肢は `evv.simulators.openvmm.profile` で宣言します。対応する値は上の表の 10 プロファイル（`blink`、`blink-orangepi-zero2w`、`blink-orangepi-zero3w`、`blink-lyra-plus`、`servopet-imx91s`、`servopet-lyra`、`myfriend-orangepi-zero2w`、`myfriend-lyra-zero-w`、`stream-tx`、`stream-rx`）です。起動や仮想 LAN の制御は [Embedded Workbench 側](../embedded_workbench/openvmm/) に集約しています。別の Product で使う場合は、その製品に合うゲスト構成と試験の追加が必要です。
 
 ## トラブル時
 

@@ -218,3 +218,39 @@ class SimulatorTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "ERROR_TIMEOUT"):
             openvmm.build(self.home, "stream")
         run.assert_called_once()
+
+    @patch("embedded_workbench.openvmm.build_lock")
+    @patch("subprocess.run")
+    def test_builder_passes_profile_for_extended_products(self, run, lock):
+        run.return_value.stdout = b"/mnt/c/evv/build_myfriend.py\n"
+        run.return_value.returncode = 0
+        self.assertEqual(openvmm.build(self.home, "myfriend", "myfriend-orangepi-zero2w"), 0)
+        lock.assert_called_once_with(self.home / "myfriend-orangepi-zero2w", "myfriend-orangepi-zero2w")
+        lookup, build = run.call_args_list
+        self.assertEqual(lookup.args[0][-1], str(openvmm.PACKAGE / "build_myfriend.py"))
+        self.assertEqual(build.args[0][-2:], ["--profile", "myfriend-orangepi-zero2w"])
+
+    @patch("sys.platform", "win32")
+    @patch("platform.machine", return_value="ARM64")
+    @patch("subprocess.run")
+    def test_extended_sbc_profiles_dispatch_with_profile_flag(self, run, machine):
+        run.return_value.returncode = 0
+        cases = [
+            ("EvvBlink-OrangePiZero2W", "blink-orangepi-zero2w", "blink.py", "8802"),
+            ("EvvBlink-OrangePiZero3W", "blink-orangepi-zero3w", "blink.py", "8803"),
+            ("EvvBlink-LyraPlus", "blink-lyra-plus", "blink.py", "8812"),
+            ("EvvServoPet-IMX91S", "servopet-imx91s", "servopet.py", "8768"),
+            ("EvvServoPet-Lyra", "servopet-lyra", "servopet.py", "8767"),
+            ("EvvMyFriend-OrangePiZero2W", "myfriend-orangepi-zero2w", "myfriend.py", "8793"),
+            ("EvvMyFriend-LyraZeroW", "myfriend-lyra-zero-w", "myfriend.py", "8794"),
+        ]
+        for dir_name, profile_name, script_name, port in cases:
+            root = self.product(dir_name, profile_name)
+            self.assertIn(port, self.cli("sim", "list", root=root))
+            (self.home / profile_name).mkdir(parents=True)
+            self.cli("sim", "stop", "--simulator", "openvmm", root=root)
+            self.assertEqual(
+                run.call_args.args[0][-4:],
+                [str(openvmm.PACKAGE / script_name), "--profile", profile_name, "stop"],
+            )
+            self.assertEqual(run.call_args.kwargs["env"]["EVV_OPENVMM_HOME"], str(self.home))
