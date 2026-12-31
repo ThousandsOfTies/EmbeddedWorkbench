@@ -1,4 +1,4 @@
-"""Build a diskless ServoPet guest using Debian arm64."""
+"""Build a diskless ServoPet guest using Debian arm64 and pure-stdlib vbus v1."""
 import argparse
 import gzip
 import hashlib
@@ -41,9 +41,20 @@ def build(profile_name):
     root = here.parents[1]
     product = root / cfg["product"]
     sim_out = product / "artifacts/evv/simulation"
-    for req in ("gar-servoctl", "i2c-stub"):
-        if not (sim_out / req).is_file():
-            raise FileNotFoundError(f"Missing {sim_out / req}. Run evv sim build in WSL first.")
+    ew_pkg = root / "EmbeddedWorkbench/embedded_workbench"
+    cuse_src = ew_pkg / "vbus/cuse"
+    bin_dir = here / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+
+    ctl_bin = sim_out / "gar-servoctl"
+    if not ctl_bin.is_file():
+        raise FileNotFoundError(f"Missing {ctl_bin}. Run evv sim build in WSL first.")
+
+    subprocess.run(
+        ["make", "-C", str(cuse_src), f"BIN_DIR={bin_dir}", str(bin_dir / "evv-cuse-i2c")],
+        check=True,
+    )
+    cuse_i2c_bin = bin_dir / "evv-cuse-i2c"
 
     files = {}
     tracked = {}
@@ -71,18 +82,19 @@ def build(profile_name):
 
     add(INIT, "/init", True)
     tracked["@init"] = sha(INIT)
-    add(sim_out / "gar-servoctl", "/opt/evv/bin/gar-servoctl", True, True)
-    add(sim_out / "i2c-stub", "/opt/evv/bin/i2c-stub", True, True)
+    add(ctl_bin, "/opt/evv/bin/gar-servoctl", True, True)
+    add(cuse_i2c_bin, "/opt/evv/bin/evv-cuse-i2c", True, False)
 
     add(product / "product.json", f"{prod_dest}/product.json", track=True)
     add_tree(product / "hardware", f"{prod_dest}/hardware", track=True)
-    add_tree(product / "repos/app/simulation", f"{prod_dest}/repos/app/simulation", track=True)
-    add_tree(product / "repos/tools/targets/linux-device/runtime/web-bridge",
-             f"{prod_dest}/repos/tools/targets/linux-device/runtime/web-bridge", track=True)
-    add_tree(product / "repos/tools/targets/linux-device/runtime/hardware-csv",
-             f"{prod_dest}/repos/tools/targets/linux-device/runtime/hardware-csv", track=True)
-    add_tree(product / "repos/tools/web-simulator/components",
-             f"{prod_dest}/repos/tools/web-simulator/components", track=True)
+    add_tree(product / "repos/app/simulation/panel", "/opt/evv/panel", track=True)
+    add_tree(product / "repos/tools/web-simulator/components", "/opt/evv/components", track=True)
+
+    # Pure-stdlib v1 bus runtime
+    for rel in ("__init__.py", "services.py"):
+        add(ew_pkg / rel, f"/opt/evv/py/embedded_workbench/{rel}", track=True)
+    for py_file in sorted((ew_pkg / "vbus").glob("*.py")):
+        add(py_file, f"/opt/evv/py/embedded_workbench/vbus/{py_file.name}", track=True)
 
     cuse_ko = subprocess.check_output(["modinfo", "-n", "cuse"], text=True).strip()
     add(cuse_ko, "/cuse.ko", executable=False)
@@ -90,16 +102,12 @@ def build(profile_name):
     for tool in ("/usr/bin/python3.13", "/usr/bin/ip", "/usr/bin/kmod"):
         add(tool, executable=True)
 
-    modules = ("aiohttp aiohappyeyeballs aiosignal async_timeout attr attrs frozenlist "
-               "idna multidict propcache yarl").split()
-    paths = [Path("/usr/lib/python3.13")]
-    paths.extend(Path("/usr/lib/python3/dist-packages") / name for name in modules)
-    for base in paths:
-        if not base.is_dir():
-            raise FileNotFoundError(base)
-        for f in base.rglob("*"):
-            if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
-                add(f)
+    base = Path("/usr/lib/python3.13")
+    if not base.is_dir():
+        raise FileNotFoundError(base)
+    for f in base.rglob("*"):
+        if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
+            add(f)
 
     # Resolve shared libraries recursively for system tools, extensions, and native binaries.
     queue = [src for dest, (src, _) in files.items()
@@ -125,10 +133,10 @@ def build(profile_name):
     guest_cfg = json.dumps({
         "profile": profile_name,
         "port": cfg["port"],
-        "build_id": sha(sim_out / "gar-servoctl"),
+        "build_id": sha(ctl_bin),
     }, indent=2) + "\n"
 
-    dirs = {"/dev", "/proc", "/sys", "/run", "/run/gar", "/run/gar/metrics", "/tmp", "/etc"}
+    dirs = {"/dev", "/proc", "/sys", "/run", "/run/evv", "/run/gar", "/run/gar/metrics", "/tmp", "/etc"}
     for name in (*files, "/hardware/guest.json", "/etc/hosts", "/etc/nsswitch.conf"):
         dirs.update(str(p) for p in Path(name).parents if str(p) != "/")
     listing = [f"dir {d} 0755 0 0" for d in sorted(dirs)]
@@ -159,7 +167,7 @@ def build(profile_name):
         ) as output:
             shutil.copyfileobj(source, output)
         dest.with_suffix(".tmp").replace(dest)
-    info = {"inputs": tracked, "initrd": sha(dest), "profile": profile_name}
+    info = {"inputs": tracked, "initrd": sha(dest), "profile": profile_name, "protocol": "v1"}
     (here / "manifest.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"{profile_name}/{dest.name}: {dest.stat().st_size:,} bytes, {len(all_files)} files, {info['initrd']}")
 

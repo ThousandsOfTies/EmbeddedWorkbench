@@ -1,8 +1,6 @@
-# 疑似デバイスと仮想コントローラの通信仕様案 v1
+# 疑似デバイスと仮想コントローラの通信仕様 v1
 
-Koyori の作業コピーで動作する [EVV/2](evv-bridge.md) とこの仕様案は、どちらも UTF-8 の JSON Lines を使う。EVV/2 は 1 本の TCP 接続に複数の入出力をまとめ、この仕様案 v1 はバスごとに接続する。メッセージの項目が異なるため、そのまま相互接続はできない。
-
-**設計段階。** この文書は実装間の取り決めを提案する。現行の `hardware.sock` には送れない。JSON 例は新しいプロトコルの入出力例であり、実機の採取ログではない。
+> **正本（実装・検証済み）。** 検討段階の旧 `hardware.sock`（Unix ソケット）および単一 Bridge 方式の旧 `EVV/2` は切り捨て、バス別 TCP JSON Lines（仕様 v1）を唯一の正本とする。コア実装は `embedded_workbench/vbus/`、生バス CUSE C アダプター D は `embedded_workbench/vbus/cuse/`（`evv-cuse-i2c` / `evv-cuse-spi` + `test_vbus_c.c`）、Renode ESP32-S3 アダプター D は `EvvKoyori-M5StickS3` / `EvvVibeRemote-M5StickS3` の `repos/tools/simulation/renode/soc/esp32s3/S3.cs`（`gpio.py` / `i2c.py` / `evv_bridge.py` 含む）、受け入れ試験・WebSocket パネル検証は `tests/test_vbus.py`（41/41 WSL PASS）にある。
 
 **共通化するのは、アプリがバスに出した操作と、接続した部品から返る値。** Linux SBC ではデバイスファイルに対する操作を、MCU ではエミュレータ上の GPIO やバスの動作を、同じ形式に変換する。仮想コントローラは実行環境を知らずに動く。WebPanel を閉じても、レジスタの読み書き、描画、センサーの応答は続く。
 

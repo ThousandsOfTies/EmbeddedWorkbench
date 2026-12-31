@@ -1,4 +1,4 @@
-"""Build a diskless Blink guest using Debian arm64."""
+"""Build a diskless Blink guest using Debian arm64 and pure-stdlib vbus v1."""
 import argparse
 import gzip
 import hashlib
@@ -67,6 +67,7 @@ def build(profile_name):
     product = root / cfg["product"]
     evv_dir = product / cfg["evv_dir"]
     tools = product / "repos/tools"
+    ew_pkg = root / "EmbeddedWorkbench/embedded_workbench"
 
     env = dict(os.environ, PYTHONPATH=str(root / "EmbeddedWorkbench"))
     if cfg["use_env_chip"]:
@@ -94,29 +95,28 @@ def build(profile_name):
     add(evv_dir / "blink", "/blink", True, True)
     add(evv_dir / "SHA256SUMS", "/SHA256SUMS", track=True)
     add(evv_dir / "gpio.csv", "/hardware/gpio.csv", track=True)
-    runtime = tools / "targets/linux-device/runtime/web-bridge"
-    web = "/opt/evv/runtime/web-bridge"
-    for script in ("bridge.py", "hardware_config.py", "metrics.py", "request_validation.py"):
-        add(runtime / script, f"{web}/{script}", track=True)
+
+    # Pure-stdlib v1 bus runtime
+    for rel in ("__init__.py", "services.py"):
+        add(ew_pkg / rel, f"/opt/evv/py/embedded_workbench/{rel}", track=True)
+    for py_file in sorted((ew_pkg / "vbus").glob("*.py")):
+        add(py_file, f"/opt/evv/py/embedded_workbench/vbus/{py_file.name}", track=True)
+
     for name in ("index.html", "blink.mjs"):
-        add(product / "panel" / name, f"{web}/panel/{name}", track=True)
+        add(product / "panel" / name, f"/opt/evv/panel/{name}", track=True)
     add(tools / "web-simulator/components/json-transport.mjs",
-        f"{web}/gar-components/json-transport.mjs", track=True)
+        "/opt/evv/components/json-transport.mjs", track=True)
 
     add("/usr/bin/python3.13", executable=True)
     add("/usr/bin/ip", executable=True)
-    modules = ("aiohttp aiohappyeyeballs aiosignal async_timeout attr attrs frozenlist "
-               "idna multidict propcache yarl").split()
-    paths = [Path("/usr/lib/python3.13")]
-    paths.extend(Path("/usr/lib/python3/dist-packages") / name for name in modules)
-    for base in paths:
-        if not base.is_dir():
-            raise FileNotFoundError(base)
-        for f in base.rglob("*"):
-            if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
-                add(f)
+    base = Path("/usr/lib/python3.13")
+    if not base.is_dir():
+        raise FileNotFoundError(base)
+    for f in base.rglob("*"):
+        if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
+            add(f)
 
-    # Resolve shared libraries for interpreter, ip, Debian extensions, and /blink (when dynamic).
+    # Resolve shared libraries for interpreter, ip, stdlib extensions, and /blink (when dynamic).
     queue = [src for dest, (src, _) in files.items()
              if dest.startswith("/usr/bin/") or dest.endswith(".so") or dest == "/blink"]
     seen = set()
@@ -158,22 +158,32 @@ def build(profile_name):
             link = tmp / str(i)
             link.symlink_to(src)
             listing.append(f"file {name} {link} {perm} 0 0")
-        spec = tmp / "files"
-        spec.write_text("\n".join(listing) + "\n")
-        with (tmp / "root.cpio").open("wb") as archive:
-            subprocess.run([GEN, "-t", "0", spec], stdout=archive, check=True)
+        list_file = tmp / "initramfs.list"
+        list_file.write_text("\n".join(listing) + "\n")
+        raw = here / "initramfs.cpio"
+        with raw.open("wb") as out:
+            subprocess.run([str(GEN), "-t", "0", str(list_file)], stdout=out, check=True)
         dest = here / "blink.cpio.gz"
-        with (tmp / "root.cpio").open("rb") as source, gzip.GzipFile(
-            str(dest.with_suffix(".tmp")), "wb", compresslevel=3, mtime=0
-        ) as output:
-            shutil.copyfileobj(source, output)
-        dest.with_suffix(".tmp").replace(dest)
-    info = {"inputs": tracked, "initrd": sha(dest), "profile": profile_name}
-    (here / "manifest.json").write_text(json.dumps(info, indent=2) + "\n")
-    print(f"{profile_name}/{dest.name}: {dest.stat().st_size:,} bytes, {len(all_files)} files, {info['initrd']}")
+        tmp_gz = dest.with_suffix(".tmp")
+        with raw.open("rb") as src, gzip.GzipFile(str(tmp_gz), "wb", compresslevel=3, mtime=0) as dst:
+            shutil.copyfileobj(src, dst)
+        tmp_gz.replace(dest)
+        raw.unlink()
+        stale = here / "initramfs.cpio.gz"
+        if stale.exists():
+            stale.unlink()
+
+    manifest = {"profile": profile_name, "protocol": "v1", "initrd": sha(dest), "inputs": tracked}
+    (here / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"{profile_name}/{dest.name}: {dest.stat().st_size:,} bytes, {len(all_files)} files, {manifest['initrd']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=sorted(BLINK_PROFILES), default="blink")
+    args = parser.parse_args()
+    build(args.profile)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=tuple(BLINK_PROFILES), default="blink")
-    build(parser.parse_args().profile)
+    main()

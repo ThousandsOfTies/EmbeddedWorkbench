@@ -1,4 +1,7 @@
-# Evv Bridge の TCP 接続
+# Evv Bridge の TCP 接続（廃止・履歴記録）
+
+> [!WARNING]
+> **廃止（履歴記録）：** 単一 Bridge + `type` 振り分け方式（EVV/2）は検討段階の試作であり、[通信仕様 v1](virtual-device-protocol.md)（バス別 TCP JSON Lines ＋ 共通仮想 IC 分離）へ一本化した。新規実装・改修には `embedded_workbench.vbus` を使用すること。
 
 EvvKoyori-M5StickS3 の作業コピーでは、シミュレータを切り替えても同じ Bridge と HTTP API を使えます。1 セッションにつき次の 3 経路から 1 つを選びます。Blink と RV32IMC 導入キットも EVV/2 に対応しています。Koyori は Python、Blink は Node.js で Bridge を実装し、ボタン操作と状態取得の HTTP API を共通化しています。
 

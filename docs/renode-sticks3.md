@@ -26,7 +26,7 @@ ROM → bootloader.bin → firmware.bin → VibeRemote / LVGL
 
 配布物の 4 ファイルを読み、SHA256SUMS と照合した。ELF は BIN 内のダイジェストとの一致を確認して計測用のシンボルだけに使った。実行中の PC の変更、関数のスキップ、WASM への切替は行っていない。
 
-ブラウザーの共有部品は evv-tools の `m5sticks3.mjs` と `framebuffer.mjs`。ボード側が FIFO と GDMA の送信データから縦 135 × 240 のウィンドウを復元し、Product が表示・操作とローカル HTTP を担当する。今回は単一 PC の試験で、Renode の標準出力と一時ファイルを利用した。[共通 TCP 仕様](virtual-device-protocol.md) の接続試験は別に残る。
+ブラウザーの共有部品は evv-tools の `m5sticks3.mjs` と `framebuffer.mjs`。ボード側が FIFO と GDMA の送信データから縦 135 × 240 のウィンドウを復元し、Product が表示・操作とローカル HTTP を担当する。初期検証（2026-12-20）は Renode の標準出力と一時ファイルを利用していたが、2026-12-31 に `S3.cs` / `gpio.py` / `i2c.py` / `evv_bridge.py` / `session.py` を [通信仕様 v1](virtual-device-protocol.md)（バス別 TCP JSON Lines + `services.json`）へ移行し、WSL 2 ARM64 Renode 1.17.1 上で `EvvKoyori-M5StickS3` の無変更 `firmware.bin` によるライブ E2E 試験（5 サービス接続・LCD 64,800 B 描画・ボタン A 押下・音声合成 `lag-1=0.9717`）に合格した。
 
 ### 再現手順
 

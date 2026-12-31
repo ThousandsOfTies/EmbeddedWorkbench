@@ -1,4 +1,4 @@
-"""Build a diskless MyFriend guest using Debian arm64."""
+"""Build a diskless MyFriend guest using Debian arm64 and pure-stdlib vbus v1."""
 import argparse
 import gzip
 import hashlib
@@ -44,7 +44,17 @@ def build(profile_name):
     root = here.parents[1]
     product = root / cfg["product"]
     sim_out = product / "artifacts/evv/simulation"
+    ew_pkg = root / "EmbeddedWorkbench/embedded_workbench"
+    cuse_src = ew_pkg / "vbus/cuse"
+    bin_dir = here / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
     prod_dest = "/opt/evv/product"
+
+    cuse_targets = ["evv-cuse-spi"] + (["evv-cuse-i2c"] if has_body else [])
+    subprocess.run(
+        ["make", "-C", str(cuse_src), f"BIN_DIR={bin_dir}", *(str(bin_dir / t) for t in cuse_targets)],
+        check=True,
+    )
 
     files = {}
     tracked = {}
@@ -77,21 +87,24 @@ def build(profile_name):
     add_tree(product / "repos/app/application", f"{prod_dest}/repos/app/application", track=True)
     add_tree(product / "repos/app/shared", f"{prod_dest}/repos/app/shared", track=True)
     add_tree(product / "repos/app/firmware", f"{prod_dest}/repos/app/firmware", track=True)
-    add_tree(product / "repos/tools/targets/linux-device/runtime/web-bridge",
-             f"{prod_dest}/repos/tools/targets/linux-device/runtime/web-bridge", track=True)
     add_tree(product / "repos/tools/targets/linux-device/runtime/hardware-csv",
              f"{prod_dest}/repos/tools/targets/linux-device/runtime/hardware-csv", track=True)
     add_tree(product / "repos/tools/web-simulator/components",
              f"{prod_dest}/repos/tools/web-simulator/components", track=True)
 
+    # Pure-stdlib v1 bus runtime
+    for rel in ("__init__.py", "services.py"):
+        add(ew_pkg / rel, f"/opt/evv/py/embedded_workbench/{rel}", track=True)
+    for py_file in sorted((ew_pkg / "vbus").glob("*.py")):
+        add(py_file, f"/opt/evv/py/embedded_workbench/vbus/{py_file.name}", track=True)
+
     native_bins = []
+    for name in cuse_targets:
+        cuse_bin = bin_dir / name
+        add(cuse_bin, f"/opt/evv/bin/{name}", True, False)
+        native_bins.append(cuse_bin)
+
     if has_body:
-        for req in ("gc9a01-stub", "i2c-stub"):
-            src = sim_out / req
-            if not src.is_file():
-                raise FileNotFoundError(f"Missing {src}. Run evv sim build in WSL first.")
-            add(src, f"/opt/evv/bin/{req}", True, True)
-            native_bins.append(src)
         add_tree(product / "hardware/orangepi-zero2w", f"{prod_dest}/hardware/orangepi-zero2w", track=True)
         bundle = product / "artifacts/from-codespace/files/app"
         if not (bundle / "build/composed-arm64/device-output").is_file():
@@ -101,7 +114,7 @@ def build(profile_name):
             native_bins.append(bundle / "build/composed-arm64" / name)
         build_id = sha(bundle / "build/composed-arm64/device-output")
     else:
-        for req in ("gc9a01-stub", "device-output", "gar_rotary_input"):
+        for req in ("device-output", "gar_rotary_input"):
             src = sim_out / req
             if not src.is_file():
                 raise FileNotFoundError(f"Missing {src}. Run evv sim build in WSL first.")
@@ -131,16 +144,12 @@ def build(profile_name):
         if Path(builtin).is_file():
             add(builtin)
 
-    modules = ("aiohttp aiohappyeyeballs aiosignal async_timeout attr attrs frozenlist "
-               "idna multidict propcache yarl").split()
-    paths = [Path("/usr/lib/python3.13")]
-    paths.extend(Path("/usr/lib/python3/dist-packages") / name for name in modules)
-    for base in paths:
-        if not base.is_dir():
-            raise FileNotFoundError(base)
-        for f in base.rglob("*"):
-            if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
-                add(f)
+    base = Path("/usr/lib/python3.13")
+    if not base.is_dir():
+        raise FileNotFoundError(base)
+    for f in base.rglob("*"):
+        if f.suffix in {".py", ".so"} and not {"test", "tests", "idlelib", "tkinter"}.intersection(f.parts):
+            add(f)
 
     # Resolve shared libraries recursively for node, python, tools, stubs, and native binaries.
     queue = [src for dest, (src, _) in files.items()
@@ -172,7 +181,7 @@ def build(profile_name):
         "build_id": build_id,
     }, indent=2) + "\n"
 
-    dirs = {"/dev", "/proc", "/sys", "/run", "/run/gar", "/run/gar/metrics",
+    dirs = {"/dev", "/proc", "/sys", "/run", "/run/evv", "/run/gar", "/run/gar/metrics",
             "/run/gar/hardware", "/run/gar/effects", "/tmp", "/etc"}
     for name in (*files, "/hardware/guest.json", "/etc/hosts", "/etc/nsswitch.conf"):
         dirs.update(str(p) for p in Path(name).parents if str(p) != "/")
@@ -204,7 +213,7 @@ def build(profile_name):
         ) as output:
             shutil.copyfileobj(source, output)
         dest.with_suffix(".tmp").replace(dest)
-    info = {"inputs": tracked, "initrd": sha(dest), "profile": profile_name}
+    info = {"inputs": tracked, "initrd": sha(dest), "profile": profile_name, "protocol": "v1"}
     (here / "manifest.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"{profile_name}/{dest.name}: {dest.stat().st_size:,} bytes, {len(all_files)} files, {info['initrd']}")
 

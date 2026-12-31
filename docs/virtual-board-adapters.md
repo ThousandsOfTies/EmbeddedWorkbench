@@ -2,7 +2,7 @@
 
 [疑似デバイスと仮想コントローラの通信仕様案 v1](virtual-device-protocol.md) の適用例。**MCU では、開発 PC 上のエミュレータが疑似デバイスの接続点になる。** ファームウェアは通常どおり自分のチップの GPIO、SPI、I²C、UART を操作する。TCP サーバーを開くのはホスト側のアダプタである。
 
-Koyori の作業コピーでは [Evv Bridge と EVV/2](evv-bridge.md) を使っている。Renode では GPIO・SPI・PCM・USB シリアルを、QEMU と Linux VM ではシリアルを確認した。以下のバス別通信と仮想 IC の分離は今後の設計案に含まれる。
+> **正本は [通信仕様 v1](virtual-device-protocol.md)。** `embedded_workbench.vbus`（4 バス D + 共通仮想 IC C + `VBusPanelServer`）、生バス CUSE C アダプター D（`embedded_workbench/vbus/cuse/` の `evv-cuse-i2c` / `evv-cuse-spi`）、`embedded_workbench/linux_sim.py`、OpenVMM 全 4 ファミリー（`blink` / `servopet` / `myfriend` / `stream`、計 10 イメージ再ビルド済み）、Renode ESP32-S3（`S3.cs` / `gpio.py` / `i2c.py` / `evv_bridge.py` / `session.py` — `EvvKoyori-M5StickS3`・`EvvVibeRemote-M5StickS3` 両対応）、および Renode RV32IMC Blink（`EvvBlink-RP2350Plus` `simulation/vbus_renode.py` / `server.py`）は旧 `hardware.sock` / `hw_sim.sock` / IC 内蔵スタブ / `web-bridge` / `aiohttp` / 単一 Bridge `EVV/2` を切り捨て v1 へ完全一本化済み。WSL 2 ARM64・Windows ARM64 上で CUSE ビルド・ライブ E2E 試験（4/4 PASS）、Python 単体試験（`EmbeddedWorkbench` 42/42 OK、StickS3 両リポジトリ 8/8 PASS）、OpenVMM 全ファミリー v1 ライブ試験（`EvvBlink-RPI5` edges `2, 5, 6, 2`、`EvvServoPet-IMX91S` `ch0 off=307` / `air-walk` / `stop`、`EvvMyFriend-OrangePiZero2W` & `LyraZeroW` Display SHA-256 `030737b8…` + PWM/rotary、`EvvStreamTx-RPI5` + `Rx-Lyra` 91 frames / 15.34 fps / lost=0）、`EvvKoyori-M5StickS3` Renode v1 ライブ E2E 試験（LCD 135×240・ボタン A・音声合成 `lag-1=0.9717`）、`EvvBlink-RP2350Plus` Renode v1 ライブ試験（`125 ms 9 edges` / `500 ms 2 edges`）をすべて検証済み。
 
 ## どこを共通化するか
 
@@ -44,7 +44,7 @@ flowchart TB
 
 ## MCU の設計例 — M5StickS3
 
-以下は共通の接続設計を示す。[StickS3 の Renode 試験](renode-sticks3.md)では配布 BIN から起動し、GPIO と SPI3 を介した WebPanel 操作を確認した。現行のローカル実験は Renode の標準出力と一時ファイルを介し、ブラウザーとは HTTP で通信する。共通 TCP 仕様への接続は未検証。
+以下は共通の接続設計を示す。[StickS3 の Renode 試験](renode-sticks3.md)では配布 BIN から起動し、GPIO と SPI3 を介した WebPanel 操作を確認した。`S3.cs` / `gpio.py` / `i2c.py` と `evv_bridge.py` は通信仕様 v1（バス別 TCP JSON Lines：`sticks3.gpio` / `sticks3.display-spi` / `sticks3.internal-i2c` / `sticks3.uart` / `sticks3.i2s` + `services.json`）へ移行済みで、WSL 2 ARM64 Renode 上で `EvvKoyori-M5StickS3` 実機用 `firmware.bin` によるライブ E2E 試験に合格している。
 
 ### ボードと製品を組み立てる
 

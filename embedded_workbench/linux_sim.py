@@ -1,9 +1,9 @@
-"""Connect Product processes to gpio-sim and the pinned Linux device stubs."""
+"""Connect Linux Product processes to gpio-sim, raw v1 CUSE adapters (D), and shared vbus controllers (C)."""
 
 from contextlib import ExitStack, contextmanager
 import csv
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import signal
 import stat
@@ -12,12 +12,27 @@ import sys
 import tempfile
 import time
 
+from .services import Services
 from .simulation import healthy, process, until
+from .vbus import (
+    GpioBridgeClient,
+    GpioBusAdapter,
+    LinuxGpioSimBackend,
+    VBusPanelServer,
+    VirtualPca9685,
+    VirtualSpiLcd,
+    connect_service,
+    parse_gpio_csv,
+)
 
-_SPI_DRIVERS = {
-    "gc9a01": "gc9a01-stub",
-    "ili9341": "ili9341-stub",
-    "mfrc522": "spi-stub",
+CUSE_SRC = Path(__file__).resolve().parent / "vbus/cuse"
+
+_SPI_BIN = "evv-cuse-spi"
+_I2C_BIN = "evv-cuse-i2c"
+_LCD_DIMS = {
+    "gc9a01": (240, 240),
+    "ili9341": (320, 240),
+    "st7789": (135, 240),
 }
 
 
@@ -30,26 +45,34 @@ def rows(directory, table):
 
 
 def device_specs(hardware):
+    """Map every simulated I2C/SPI bus node to the raw v1 CUSE adapter binary."""
     specs = {}
     for row in rows(hardware, "i2c"):
-        name = Path(row["dev"])
-        if not re.fullmatch(r"/dev/i2c-\d+", str(name)):
+        name = PurePosixPath(row["dev"])
+        if not re.fullmatch(r"/dev/i2c-\d+", name.as_posix()):
             raise ValueError(f"Invalid simulated I2C device path: {name}")
-        specs[name] = "i2c-stub"
+        specs[name] = _I2C_BIN
     for row in rows(hardware, "spi"):
-        name = Path(row["dev"])
-        if not re.fullmatch(r"/dev/spidev\d+\.\d+", str(name)):
+        name = PurePosixPath(row["dev"])
+        if not re.fullmatch(r"/dev/spidev\d+\.\d+", name.as_posix()):
             raise ValueError(f"Invalid simulated SPI device path: {name}")
         if name in specs:
             raise ValueError(f"The simulator needs a separate device for each SPI binding: {name}")
-        specs[name] = _SPI_DRIVERS[row.get("sim") or row["driver"]]
+        specs[name] = _SPI_BIN
     return specs
 
 
 def build_devices(runtime, directory, hardware):
+    """Build raw v1 CUSE adapter binaries from embedded_workbench/vbus/cuse."""
+    del runtime
+    directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    for stub in sorted(set(device_specs(hardware).values())):
-        subprocess.run(["make", "-C", str(runtime / stub), f"BIN={directory / stub}"], check=True)
+    targets = sorted(set(device_specs(hardware).values()))
+    for target in targets:
+        subprocess.run(
+            ["make", "-C", str(CUSE_SRC), f"BIN_DIR={directory}", str(directory / target)],
+            check=True,
+        )
 
 
 def with_loopback_network(command):
@@ -92,8 +115,12 @@ def checked_cuse(node):
     return sysfs.resolve().parent.name == "cuse"
 
 
+def _service_key(path):
+    return f"board.{path.name.replace('_', '-')}"
+
+
 class LinuxSimulation:
-    """Create only the device nodes described by the Product's simulation CSVs."""
+    """Create virtual Linux device nodes and expose them exclusively via v1 bus-scoped TCP."""
 
     def __init__(self, stack, *, runtime, hardware, binaries, port, fixed_gpio=False):
         if sys.platform != "linux" or os.geteuid() != 0:
@@ -101,9 +128,15 @@ class LinuxSimulation:
         import fcntl
 
         self.stack = stack
-        self.runtime = runtime
+        self.runtime = Path(runtime)
         self.port = port
         self.children = []
+        self.bus_endpoints = {}
+        self.gpio_adapter = None
+        self.gpio_client = None
+        self.pca9685_client = None
+        self.lcd_client = None
+        self.panel_server = None
 
         state = Path("/run/embedded-workbench")
         state.mkdir(mode=0o755, exist_ok=True)
@@ -119,16 +152,13 @@ class LinuxSimulation:
         self.directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="evv-linux-")))
         self.hardware = self.directory / "hardware"
         self.hardware.mkdir()
-        self.socket = self.directory / "hardware.sock"
+        self.services_path = self.directory / "services.json"
         self.env = dict(os.environ)
         self.env.update(
-            GAR_HW_SIM_SOCK=str(self.socket),
-            GAR_RUNTIME_DIR=str(self.directory),
-            GAR_HARDWARE_DIR=str(self.hardware),
-            GAR_METRICS_DIR=str(self.directory),
-            GAR_BRIDGE_HOST="127.0.0.1",
-            GAR_BRIDGE_PORT=str(port),
-            GAR_BRIDGE_ALLOWED_HOSTS="127.0.0.1,localhost",
+            EVV_SERVICES=str(self.services_path),
+            EVV_RUNTIME_DIR=str(self.directory),
+            EVV_HARDWARE_DIR=str(self.hardware),
+            EVV_PANEL_PORT=str(port),
             PYTHONDONTWRITEBYTECODE="1",
         )
         self.chip = None
@@ -149,12 +179,13 @@ class LinuxSimulation:
                 (self.hardware / source.name).write_bytes(source.read_bytes())
 
         self.specs = device_specs(hardware)
-        self.binaries = binaries
+        self.binaries = Path(binaries)
         for path, stub in self.specs.items():
-            if path.exists() or path.is_symlink():
+            node = Path(path.as_posix())
+            if node.exists() or node.is_symlink():
                 raise ValueError(f"Device already exists: {path}. Use a guest without physical peripherals.")
-            if not (binaries / stub).is_file():
-                raise ValueError(f"Missing simulator stub {stub}. Run evv sim build first.")
+            if not (self.binaries / stub).is_file():
+                raise ValueError(f"Missing raw CUSE adapter {stub}. Run evv sim build first.")
         self.display_line = next(
             (row["line"] for row in gpio if row["name"] in {"lcd_dc", "display_dc"}), None,
         )
@@ -167,29 +198,104 @@ class LinuxSimulation:
         return child
 
     def start_stubs(self):
+        """Launch raw v1 CUSE adapters (D) and record their bound tcp:// endpoints."""
+        port_files = {}
         for path, stub in self.specs.items():
-            command = [str(self.binaries / stub), "-f", "-s", f"--devname={path.name}"]
-            if stub in {"gc9a01-stub", "ili9341-stub"}:
-                if self.display_line is None:
-                    raise ValueError("A simulated display requires a D/C GPIO line")
+            port_file = self.directory / f"{path.name}.endpoint"
+            port_files[path] = port_file
+            command = [
+                str(self.binaries / stub),
+                "-f", "-s",
+                f"--devname={path.name}",
+                "--listen=127.0.0.1:0",
+                f"--port-file={port_file}",
+            ]
+            if stub == _SPI_BIN and self.display_line is not None:
                 command.append(f"--dc-line={self.display_line}")
             self.launch(command)
-        for path in self.specs:
-            until(lambda: checked_cuse(path), children=self.children)
+        for path, port_file in port_files.items():
+            node = Path(path.as_posix())
+            until(lambda p=node, pf=port_file: checked_cuse(p) and pf.is_file(), children=self.children)
+            endpoint = port_file.read_text(encoding="utf-8").strip()
+            self.bus_endpoints[_service_key(path)] = endpoint
 
-    def start_bridge(self, panel=None, *, extra_env=None):
-        # Select the Product panel without changing the legacy host's /etc configuration.
-        command = [
-            sys.executable, "-c",
-            "import asyncio,sys; from pathlib import Path; "
-            "sys.path.insert(0,sys.argv[1]); import bridge; "
-            "bridge.PANEL_DIR_CONFIG=Path(sys.argv[2]); "
-            "bridge.PANEL_DIR=Path(sys.argv[3]); asyncio.run(bridge.main())",
-            str(self.runtime / "web-bridge"), str(self.directory / "panel-dir"),
-            str(panel if panel else self.runtime / "web-bridge/panel"),
-        ]
-        self.launch(command, env=extra_env)
-        until(lambda: self.socket.is_socket() and healthy(self.url("/api/state")), children=self.children)
+    def _publish_services(self):
+        services = Services(self.bus_endpoints)
+        services.publish(self.services_path)
+        return services
+
+    def start_bridge(self, panel=None, *, extra_env=None, service_name="board.gpio"):
+        """Start GPIO adapter D, publish all v1 bus endpoints, attach shared virtual ICs C, and start WebPanel."""
+        del extra_env
+        gpio_csv = self.hardware / "gpio.csv"
+        if gpio_csv.is_file():
+            roots = list(Path("/sys/devices/platform").glob("gpio-sim.*/gpiochip*"))
+            if not roots:
+                raise ValueError("gpio-sim sysfs directory not found")
+            wiring, allowed_lines, output_lines, initial_levels = parse_gpio_csv(gpio_csv)
+            backend_ref = {}
+
+            def on_drive(line, value):
+                backend = backend_ref.get("backend")
+                if backend is not None:
+                    backend.on_drive(line, value)
+
+            adapter = GpioBusAdapter(
+                allowed_lines=allowed_lines,
+                initial_levels=initial_levels,
+                on_drive=on_drive,
+            ).start()
+            self.stack.callback(adapter.close)
+            self.gpio_adapter = adapter
+            self.bus_endpoints[service_name] = adapter.endpoint
+
+            backend = LinuxGpioSimBackend(adapter, sysfs_root=roots[0], output_lines=output_lines).start()
+            backend_ref["backend"] = backend
+            self.stack.callback(backend.stop)
+
+        if not self.bus_endpoints:
+            raise ValueError("No v1 bus adapters are active for this Product")
+        services = self._publish_services()
+
+        if gpio_csv.is_file():
+            gpio_client = GpioBridgeClient(connect_service(services, service_name), wiring).start()
+            self.stack.callback(gpio_client.close)
+            self.gpio_client = gpio_client
+
+        # Attach shared virtual ICs (C) to any started raw CUSE I2C / SPI adapters (D).
+        for row in rows(self.hardware, "i2c"):
+            driver = (row.get("sim") or row.get("driver") or "").lower()
+            key = _service_key(Path(row["dev"]))
+            if driver == "pca9685" and key in self.bus_endpoints:
+                addr = int(row.get("addr") or "0x40", 0)
+                pca = VirtualPca9685(connect_service(services, key), address=addr).start()
+                self.stack.callback(pca.close)
+                self.pca9685_client = pca
+
+        for row in rows(self.hardware, "spi"):
+            driver = (row.get("sim") or row.get("driver") or "").lower()
+            key = _service_key(Path(row["dev"]))
+            if driver in _LCD_DIMS and key in self.bus_endpoints:
+                w, h = _LCD_DIMS[driver]
+                lcd = VirtualSpiLcd(connect_service(services, key), width=w, height=h).start()
+                self.stack.callback(lcd.close)
+                self.lcd_client = lcd
+
+        components_dir = self.runtime.parents[2] / "web-simulator/components"
+        panel_server = VBusPanelServer(
+            host="127.0.0.1",
+            port=self.port,
+            panel_dir=panel,
+            components_dir=components_dir if components_dir.is_dir() else None,
+            gpio=self.gpio_client,
+            pca9685=self.pca9685_client,
+            lcd=self.lcd_client,
+            services_map=dict(self.bus_endpoints),
+        ).start()
+        self.stack.callback(panel_server.close)
+        self.panel_server = panel_server
+
+        until(lambda: healthy(self.url("/api/state")), children=self.children)
 
     def url(self, path="/"):
         return f"http://127.0.0.1:{self.port}{path}"
