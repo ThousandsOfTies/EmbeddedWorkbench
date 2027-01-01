@@ -2,12 +2,10 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -17,32 +15,39 @@ var version = "dev"
 const usage = `Usage: evv <command> [options]
 
   product create DIR [options]                 Create a new Product repository
-  product [--root DIR] <action>                 Product and hardware
-  sim [--root DIR] <action> [--simulator NAME]  Simulation
-  services                                      Named endpoints (TODO)
-  test -- COMMAND                               Local test (TODO)
+  product [--root DIR] <action>                 Validate, build or operate a Product
+  sim [--root DIR] <action> [--simulator NAME]  Build, run or test a simulator
+  services [--file PATH] <resolve|export>       Look up or export named endpoints
+  test -- COMMAND                               Run a local test command
   --version                                     CLI version and platform
 
-Run 'evv product --help' or 'evv sim --help' for actions.
+Run 'evv product --help', 'evv sim --help' or 'evv services --help' for options.
 `
 
-const productActions = "create validate build deploy start status logs test stop"
+const productActions = "create info config wiring validate build deploy start status logs test stop"
 const simActions = "list build run start status logs test stop"
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := runWithErr(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		var ee exitError
+		if errors.As(err, &ee) {
+			os.Exit(ee.code)
+		}
 		fmt.Fprintln(os.Stderr, "evv:", err)
 		os.Exit(2)
 	}
 }
 
 func run(args []string, out io.Writer) error {
+	return runWithErr(args, out, io.Discard)
+}
+
+func runWithErr(args []string, out, errOut io.Writer) error {
 	if len(args) == 0 {
 		fmt.Fprint(out, usage)
 		return nil
 	}
 	group := args[0]
-	var actions string
 	switch group {
 	case "--help", "-h", "help":
 		fmt.Fprint(out, usage)
@@ -50,12 +55,19 @@ func run(args []string, out io.Writer) error {
 	case "--version", "version":
 		fmt.Fprintf(out, "evv %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
 		return nil
-	case "product":
-		actions = productActions
-	case "sim":
-		actions = simActions
-	case "services", "test":
-		return pending(group)
+	case "services":
+		return runServices(args[1:], out)
+	case "test":
+		cmd := args[1:]
+		if len(cmd) > 0 && cmd[0] == "--" {
+			cmd = cmd[1:]
+		}
+		if len(cmd) == 0 {
+			return fmt.Errorf("provide a test command, for example: evv test -- python -m unittest")
+		}
+		return runCommand(cmd, "", os.Environ(), out, errOut)
+	case "product", "sim":
+		// handled below
 	default:
 		return fmt.Errorf("unknown command %q. See 'evv --help'", group)
 	}
@@ -67,62 +79,25 @@ func run(args []string, out io.Writer) error {
 			return fmt.Errorf("--root requires a Product directory")
 		}
 		root, args = args[1], args[2:]
+	} else if len(args) > 0 && strings.HasPrefix(args[0], "--root=") {
+		root = strings.TrimPrefix(args[0], "--root=")
+		args = args[1:]
+		if root == "" {
+			return fmt.Errorf("--root requires a Product directory")
+		}
 	}
+
+	if group == "sim" {
+		return runSimArgs(root, args, out, errOut)
+	}
+
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintf(out, "Usage: evv %s [--root DIR] <action>\nActions: %s\n", group, actions)
-		fmt.Fprintln(out, "Available in this preview: 'evv product create' and 'evv sim list'. Other actions are TODO.")
+		fmt.Fprintf(out, "Usage: evv product [--root DIR] <action>\nActions: %s\n", productActions)
 		return nil
 	}
 	action := args[0]
-	if group == "product" && action == "create" {
+	if action == "create" {
 		return createProduct(root, args[1:], out)
 	}
-	if group == "sim" && action == "list" {
-		if len(args) != 1 {
-			return fmt.Errorf("usage: evv sim [--root DIR] list")
-		}
-		return listSimulators(root, out)
-	}
-	for _, name := range strings.Fields(actions) {
-		if action == name {
-			return pending(group + " " + action)
-		}
-	}
-	return fmt.Errorf("unknown %s action %q. See 'evv %s --help'", group, action, group)
-}
-
-func pending(command string) error {
-	// TODO: Implement the remaining Product, simulator, service and test operations.
-	return fmt.Errorf("TODO: 'evv %s' is not implemented in the standalone CLI", command)
-}
-
-// Listing reads declarations only. It never executes Product hooks or starts a VM.
-func listSimulators(root string, out io.Writer) error {
-	data, err := os.ReadFile(filepath.Join(root, "product.json"))
-	if err != nil {
-		return err
-	}
-	var product struct {
-		SchemaVersion int `json:"schema_version"`
-		Evv           struct {
-			Simulator  map[string]json.RawMessage
-			Simulators map[string]struct{ Profile string }
-		}
-	}
-	if err := json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &product); err != nil {
-		return fmt.Errorf("product.json: %w", err)
-	}
-	if product.SchemaVersion != 1 {
-		return fmt.Errorf("unsupported product.json schema_version %d", product.SchemaVersion)
-	}
-	if len(product.Evv.Simulator) != 0 {
-		fmt.Fprintln(out, "local (default)  Product simulator")
-	}
-	if vm, ok := product.Evv.Simulators["openvmm"]; ok {
-		fmt.Fprintln(out, "openvmm (experimental, Windows ARM64) ", vm.Profile)
-	}
-	if renode, ok := product.Evv.Simulators["renode"]; ok {
-		fmt.Fprintln(out, "renode ", renode.Profile)
-	}
-	return nil
+	return runProduct(root, action, args[1:], out, errOut)
 }

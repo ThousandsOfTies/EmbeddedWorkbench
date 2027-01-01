@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestPreview(t *testing.T) {
+func TestCLIHelpAndErrors(t *testing.T) {
 	for _, tc := range []struct {
 		args string
 		want string
@@ -18,11 +18,12 @@ func TestPreview(t *testing.T) {
 		{"--help", "Usage:", false},
 		{"product --help", "validate", false},
 		{"sim --help", "list", false},
+		{"services --help", "resolve", false},
 		{"sim --root", "requires", true},
-		{"product build", "TODO", true},
-		{"sim start --simulator openvmm", "TODO", true},
+		{"test", "provide a test command", true},
 		{"sim list extra", "usage", true},
 		{"product unknown", "unknown", true},
+		{"unknown", "unknown command", true},
 	} {
 		var out bytes.Buffer
 		err := run(strings.Fields(tc.args), &out)
@@ -43,6 +44,8 @@ func TestSimList(t *testing.T) {
 	}{
 		{`{"schema_version":1,"evv":{"simulator":{"run":["never.py"]},"simulators":{"openvmm":{"profile":"blink"}}}}`, "local (default)  Product simulator\nopenvmm (experimental, Windows ARM64)  blink\n", false},
 		{`{"schema_version":1,"evv":{"simulator":{"run":["never.py"]},"simulators":{"renode":{"profile":"esp32s3"}}}}`, "local (default)  Product simulator\nrenode  esp32s3\n", false},
+		{`{"schema_version":1,"evv":{"simulators":{"renode":{}}}}`, "", true},
+		{`{"schema_version":1,"evv":{"simulators":{"openvmm":{}}}}`, "", true},
 		{`{"schema_version":1}`, "", false},
 		{`{"schema_version":2}`, "", true},
 		{`{`, "", true},

@@ -11,18 +11,49 @@ import (
 	"strings"
 )
 
-const createHelp = `Usage: evv product create DIR [--id ID] [--app URL] [--board URL] [--tools URL]
+const createHelp = `Usage: evv product create DIR [options]
 
 Create a new Git repository on main. DIR must not exist.
 The default ID is the lower-case directory name without an initial Evv.
 Only supplied component URLs are fetched and added as Git submodules.
 No initial commit or push is made.
+
+Options:
+  --id ID                      Product ID
+  --app URL                    Application Git repository URL
+  --board URL                  Board Git repository URL
+  --tools URL                  Tools Git repository URL
+  --board-profile NAME         board_profile value in product.json
+  --onboard                    Use onboard hardware wiring (no connections.csv)
+  --simulator NAME             Declare evv.simulators.<NAME>
+  --simulator-profile NAME     Profile value for --simulator
+  --target-profile NAME        evv.build_profiles.target value
+  --sim-profile NAME           evv.build_profiles.simulation value
+  --runtime NAME               evv.build_runtime value (e.g. wslc)
 `
+
+type createOptions struct {
+	id               string
+	boardProfile     string
+	onboard          bool
+	simulator        string
+	simulatorProfile string
+	targetProfile    string
+	simProfile       string
+	runtime          string
+}
 
 func createProduct(root string, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("product create", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	id := flags.String("id", "", "Product ID")
+	boardProfile := flags.String("board-profile", "", "Board profile name")
+	onboard := flags.Bool("onboard", false, "Use onboard hardware wiring")
+	simulator := flags.String("simulator", "", "Simulator name")
+	simulatorProfile := flags.String("simulator-profile", "", "Simulator profile name")
+	targetProfile := flags.String("target-profile", "", "Target build profile")
+	simProfile := flags.String("sim-profile", "", "Simulation build profile")
+	runtime := flags.String("runtime", "", "Build runtime")
 	parts := []struct {
 		role, path string
 		url        *string
@@ -46,6 +77,9 @@ func createProduct(root string, args []string, out io.Writer) error {
 		root = flags.Arg(0)
 	} else if root == "" || flags.NArg() != 0 {
 		return fmt.Errorf("specify one new directory. See 'evv product create --help'")
+	}
+	if (*simulator == "") != (*simulatorProfile == "") {
+		return fmt.Errorf("--simulator and --simulator-profile must be specified together")
 	}
 	root = filepath.Clean(root)
 	if *id == "" {
@@ -91,7 +125,17 @@ func createProduct(root string, args []string, out io.Writer) error {
 	if err := runGit("init", "-b", "main"); err != nil {
 		return err
 	}
-	if err := writeTemplate(root, *id, components); err != nil {
+	opts := createOptions{
+		id:               *id,
+		boardProfile:     *boardProfile,
+		onboard:          *onboard,
+		simulator:        *simulator,
+		simulatorProfile: *simulatorProfile,
+		targetProfile:    *targetProfile,
+		simProfile:       *simProfile,
+		runtime:          *runtime,
+	}
+	if err := writeTemplate(root, opts, components); err != nil {
 		return err
 	}
 	for _, part := range parts {
@@ -107,33 +151,75 @@ func createProduct(root string, args []string, out io.Writer) error {
 			fmt.Fprintf(out, "Add %s to %s\n", part.role, part.path)
 		}
 	}
-	fmt.Fprintln(out, "Define wiring in hardware/connections.csv and add Product code under src/.")
+	if *onboard {
+		fmt.Fprintln(out, "Onboard hardware wiring selected; add Product code under src/.")
+	} else {
+		fmt.Fprintln(out, "Define wiring in hardware/connections.csv and add Product code under src/.")
+	}
 	return nil
 }
 
-func writeTemplate(root, id string, components map[string]string) error {
+func writeTemplate(root string, opts createOptions, components map[string]string) error {
 	const wiring = "hardware/connections.csv"
-	manifest, err := json.MarshalIndent(map[string]any{
+	manifestMap := map[string]any{
 		"schema_version": 1,
-		"id":             id,
+		"id":             opts.id,
 		"components":     components,
-		"hardware":       map[string]string{"connections": wiring},
-	}, "", "  ")
+	}
+	if opts.boardProfile != "" {
+		manifestMap["board_profile"] = opts.boardProfile
+	}
+	if opts.onboard {
+		manifestMap["hardware"] = map[string]any{"onboard": true}
+	} else {
+		manifestMap["hardware"] = map[string]string{"connections": wiring}
+	}
+	evvMap := map[string]any{}
+	if opts.simulator != "" {
+		evvMap["simulators"] = map[string]any{
+			opts.simulator: map[string]string{"profile": opts.simulatorProfile},
+		}
+	}
+	if opts.targetProfile != "" || opts.simProfile != "" {
+		bp := map[string]string{}
+		if opts.targetProfile != "" {
+			bp["target"] = opts.targetProfile
+		}
+		if opts.simProfile != "" {
+			bp["simulation"] = opts.simProfile
+		}
+		evvMap["build_profiles"] = bp
+	}
+	if opts.runtime != "" {
+		evvMap["build_runtime"] = opts.runtime
+	}
+	if len(evvMap) > 0 {
+		manifestMap["evv"] = evvMap
+	}
+
+	manifest, err := json.MarshalIndent(manifestMap, "", "  ")
 	if err != nil {
 		return err
 	}
+	dirs := []string{"src", "repos"}
+	if !opts.onboard {
+		dirs = append([]string{"hardware"}, dirs...)
+	}
 	// Leave submodule destinations absent so git submodule add can populate them.
-	for _, dir := range []string{"hardware", "src", "repos"} {
+	for _, dir := range dirs {
 		if err := os.Mkdir(filepath.Join(root, dir), 0755); err != nil {
 			return err
 		}
 	}
-	for name, data := range map[string]string{
+	files := map[string]string{
 		"product.json": string(manifest) + "\n",
-		wiring:         "source,source_pin,target,target_pin,signal\n",
 		"src/.gitkeep": "",
 		".gitignore":   "/.evv/\n__pycache__/\n",
-	} {
+	}
+	if !opts.onboard {
+		files[wiring] = "source,source_pin,target,target_pin,signal\n"
+	}
+	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0644); err != nil {
 			return err
 		}
