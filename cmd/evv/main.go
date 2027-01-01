@@ -121,5 +121,8 @@ func listSimulators(root string, out io.Writer) error {
 	if vm, ok := product.Evv.Simulators["openvmm"]; ok {
 		fmt.Fprintln(out, "openvmm (experimental, Windows ARM64) ", vm.Profile)
 	}
+	if renode, ok := product.Evv.Simulators["renode"]; ok {
+		fmt.Fprintln(out, "renode ", renode.Profile)
+	}
 	return nil
 }

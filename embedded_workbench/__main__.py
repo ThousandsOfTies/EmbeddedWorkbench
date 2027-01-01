@@ -148,17 +148,25 @@ def run_simulation(root, operation, arguments, simulator="local"):
 
     evv = read_product(root).get("evv", {})
     settings = evv.get("simulator")
-    profile = evv.get("simulators", {}).get("openvmm")
+    simulators = evv.get("simulators", {})
+    profile = simulators.get("openvmm")
+    renode = simulators.get("renode")
     if operation == "list":
         if settings:
             print("local (default)  Product simulator")
         if profile is not None:
             print("openvmm (experimental, Windows ARM64) ", openvmm.describe(profile))
+        if renode is not None:
+            if not isinstance(renode, dict) or not isinstance(renode.get("profile"), str) or not renode["profile"].strip():
+                raise ValueError("Invalid Renode simulator profile declaration")
+            print(f"renode  {renode['profile']}")
         return 0
     if arguments[:1] == ["--"]:
         arguments = arguments[1:]
     if simulator == "openvmm" and profile is not None:
         return openvmm.manage(root, profile, operation, arguments)
+    if simulator == "renode" and renode is not None:
+        simulator = "local"
     if simulator != "local":
         raise ValueError(f"Simulator '{simulator}' is not available for this Product. See 'evv sim list'.")
     if operation == "build":

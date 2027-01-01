@@ -254,3 +254,24 @@ class SimulatorTests(unittest.TestCase):
                 [str(openvmm.PACKAGE / script_name), "--profile", profile_name, "stop"],
             )
             self.assertEqual(run.call_args.kwargs["env"]["EVV_OPENVMM_HOME"], str(self.home))
+
+    @patch("embedded_workbench.__main__.run_command", return_value=0)
+    def test_renode_simulator_declaration_and_dispatch(self, run):
+        root = self.product("EvvKoyori-M5StickS3")
+        manifest = json.loads((root / "product.json").read_text(encoding="utf-8"))
+        manifest["evv"]["simulators"] = {"renode": {"profile": "esp32s3"}}
+        (root / "product.json").write_text(json.dumps(manifest), encoding="utf-8")
+        self.assertIn("renode  esp32s3", self.cli("sim", "list", root=root))
+        self.cli("sim", "test", "--simulator", "renode", root=root)
+        self.assertEqual(run.call_args.args[0][-1], "test")
+
+        other = self.product("Other")
+        self.assertNotIn("renode", self.cli("sim", "list", root=other))
+        self.assertIn("not available", self.cli("sim", "start", "--simulator", "renode",
+                                                root=other, expected=2))
+
+        bad = self.product("BadRenode")
+        bad_manifest = json.loads((bad / "product.json").read_text(encoding="utf-8"))
+        bad_manifest["evv"]["simulators"] = {"renode": {}}
+        (bad / "product.json").write_text(json.dumps(bad_manifest), encoding="utf-8")
+        self.assertIn("Invalid Renode", self.cli("sim", "list", root=bad, expected=2))

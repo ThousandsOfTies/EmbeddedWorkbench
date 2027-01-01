@@ -42,6 +42,7 @@ func TestSimList(t *testing.T) {
 		fail       bool
 	}{
 		{`{"schema_version":1,"evv":{"simulator":{"run":["never.py"]},"simulators":{"openvmm":{"profile":"blink"}}}}`, "local (default)  Product simulator\nopenvmm (experimental, Windows ARM64)  blink\n", false},
+		{`{"schema_version":1,"evv":{"simulator":{"run":["never.py"]},"simulators":{"renode":{"profile":"esp32s3"}}}}`, "local (default)  Product simulator\nrenode  esp32s3\n", false},
 		{`{"schema_version":1}`, "", false},
 		{`{"schema_version":2}`, "", true},
 		{`{`, "", true},
