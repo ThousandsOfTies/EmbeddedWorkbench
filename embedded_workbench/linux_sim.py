@@ -224,7 +224,7 @@ class LinuxSimulation:
         services.publish(self.services_path)
         return services
 
-    def start_bridge(self, panel=None, *, extra_env=None, service_name="board.gpio"):
+    def start_bridge(self, panel=None, *, extra_env=None, extra_get=None, extra_post=None, service_name="board.gpio"):
         """Start GPIO adapter D, publish all v1 bus endpoints, attach shared virtual ICs C, and start WebPanel."""
         del extra_env
         gpio_csv = self.hardware / "gpio.csv"
@@ -249,7 +249,13 @@ class LinuxSimulation:
             self.gpio_adapter = adapter
             self.bus_endpoints[service_name] = adapter.endpoint
 
-            backend = LinuxGpioSimBackend(adapter, sysfs_root=roots[0], output_lines=output_lines).start()
+            initial_pulls = {line: lvl for line, lvl in initial_levels.items() if line not in output_lines}
+            backend = LinuxGpioSimBackend(
+                adapter,
+                sysfs_root=roots[0],
+                output_lines=output_lines,
+                initial_pulls=initial_pulls,
+            ).start()
             backend_ref["backend"] = backend
             self.stack.callback(backend.stop)
 
@@ -267,11 +273,12 @@ class LinuxSimulation:
             driver = (row.get("sim") or row.get("driver") or "").lower()
             key = _service_key(Path(row["dev"]))
             if driver == "pca9685" and key in self.bus_endpoints:
-                addr = int(row.get("addr") or "0x40", 0)
+                addr = int(row.get("address") or row.get("addr") or "0x40", 0)
                 pca = VirtualPca9685(connect_service(services, key), address=addr).start()
                 self.stack.callback(pca.close)
                 self.pca9685_client = pca
 
+        lcd_driver = None
         for row in rows(self.hardware, "spi"):
             driver = (row.get("sim") or row.get("driver") or "").lower()
             key = _service_key(Path(row["dev"]))
@@ -280,6 +287,7 @@ class LinuxSimulation:
                 lcd = VirtualSpiLcd(connect_service(services, key), width=w, height=h).start()
                 self.stack.callback(lcd.close)
                 self.lcd_client = lcd
+                lcd_driver = driver
 
         components_dir = self.runtime.parents[2] / "web-simulator/components"
         panel_server = VBusPanelServer(
@@ -290,7 +298,11 @@ class LinuxSimulation:
             gpio=self.gpio_client,
             pca9685=self.pca9685_client,
             lcd=self.lcd_client,
+            lcd_driver=lcd_driver,
             services_map=dict(self.bus_endpoints),
+            metrics_dir=self.directory,
+            extra_get=extra_get,
+            extra_post=extra_post,
         ).start()
         self.stack.callback(panel_server.close)
         self.panel_server = panel_server

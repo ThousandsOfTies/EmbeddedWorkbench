@@ -327,6 +327,7 @@ class VirtualPca9685(_BaseI2cDevice):
         for ch in range(16):
             self._regs[self.LED0_ON_L + ch * 4 + 3] = 0x10  # full off
         self._reg_ptr = 0
+        self._expect_reg = True
         self._freq_configured = False
 
     def _write_reg(self, reg: int, val: int) -> None:
@@ -342,11 +343,18 @@ class VirtualPca9685(_BaseI2cDevice):
 
     def on_write(self, data: bytes) -> None:
         with self._lock:
-            self._reg_ptr = data[0]
-            for i, b in enumerate(data[1:]):
-                self._write_reg(self._reg_ptr + i, b)
-            if len(data) > 1:
-                self._reg_ptr = (self._reg_ptr + len(data) - 1) & 0xFF
+            idx = 0
+            if self._expect_reg:
+                self._reg_ptr = data[0]
+                self._expect_reg = False
+                idx = 1
+            for b in data[idx:]:
+                self._write_reg(self._reg_ptr, b)
+                self._reg_ptr = (self._reg_ptr + 1) & 0xFF
+
+    def on_stop(self) -> None:
+        with self._lock:
+            self._expect_reg = True
 
     def on_read(self, count: int) -> bytes:
         with self._lock:
